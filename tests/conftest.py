@@ -93,3 +93,29 @@ def change_route():
     route = app.router.routes[-1]
     yield "/api/_test/change"
     app.router.routes.remove(route)
+
+
+@pytest.fixture
+def now(monkeypatch):
+    """Fix the moment (default 2026-10-30 12:00 UTC, naive like the database's); call the result with another
+    datetime to move it. For the bin's 30 days and its hourly purge."""
+    from datetime import datetime
+
+    from app import timeutil
+
+    current = {"at": datetime(2026, 10, 30, 12, 0)}
+    monkeypatch.setattr(timeutil, "utcnow", lambda: current["at"])
+
+    def set_moment(moment):
+        current["at"] = moment
+
+    set_moment.at = lambda: current["at"]
+    return set_moment
+
+
+@pytest.fixture(autouse=True)
+def fresh_purge_clock(monkeypatch):
+    """The hourly purge remembers when it last ran; every test starts as if it never had."""
+    from app import bin as bin_rules
+
+    monkeypatch.setattr(bin_rules, "last_purge", None)

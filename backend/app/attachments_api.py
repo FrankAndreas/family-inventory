@@ -89,3 +89,10 @@ def change_attachment(
 ):
     attachment = attachments.get_visible(db, viewer, attachment_id)
     return schemas.attachment_out(attachments.change_kind(db, viewer, attachment, data.kind))
+
+
+@router.delete("/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_attachment(
+    attachment_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)
+):
+    attachments.delete(db, viewer, attachments.get_visible(db, viewer, attachment_id))

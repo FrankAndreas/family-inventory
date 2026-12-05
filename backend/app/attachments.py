@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from . import files, models
+from . import files, models, timeutil
 from .auth import Viewer
 from .errors import Forbidden, NotFound
 from .visibility import can_change, sees_attachment
@@ -89,6 +89,30 @@ def get_visible(db: Session, viewer: Viewer, attachment_id: str) -> models.Attac
     return attachment
 
 
+def _check_receipt_alterable(viewer: Viewer, attachment: models.Attachment) -> None:
+    """A receipt a child sees only through the switch isn't theirs to alter: parents, or whoever uploaded it."""
+    if attachment.is_receipt and not (viewer.is_parent or attachment.uploaded_by == viewer.id):
+        raise Forbidden("parents_only")
+
+
+def to_bin(attachment: models.Attachment) -> None:
+    """Puts the file in the bin (not committed). The cover is always a photo that is there (things._check_cover), so
+    a binned one stops being it, and restoring it doesn't bring that back."""
+    attachment.deleted_at = timeutil.utcnow()
+    thing = attachment.thing
+    if thing.cover_id == attachment.id:
+        thing.cover_id = None
+
+
+def delete(db: Session, viewer: Viewer, attachment: models.Attachment) -> None:
+    """Into the bin, for those who may change the thing. The route has checked that the viewer sees the attachment."""
+    if not can_change(viewer, attachment.thing):
+        raise Forbidden("parents_only")
+    _check_receipt_alterable(viewer, attachment)
+    to_bin(attachment)
+    db.commit()
+
+
 def change_kind(
     db: Session, viewer: Viewer, attachment: models.Attachment, kind: models.AttachmentKind
 ) -> models.Attachment:
@@ -99,10 +123,9 @@ def change_kind(
             # Can't happen (a receipt isn't visible from outside, get_visible says 404); kept so no future route
             # can turn a receipt into an ordinary file through the tunnel
             raise Forbidden("not_from_outside")
-        if not (viewer.is_parent or attachment.uploaded_by == viewer.id):
-            # A child who sees a parent's receipt only through the switch must not make it an ordinary file: it
-            # would stay visible to them after the switch goes off, and be served from outside
-            raise Forbidden("parents_only")
+        # A child who sees a parent's receipt only through the switch must not make it an ordinary file: it would
+        # stay visible to them after the switch goes off, and be served from outside
+        _check_receipt_alterable(viewer, attachment)
     attachment.kind = kind
     if kind != models.AttachmentKind.PHOTO and thing.cover_id == attachment.id:
         # The cover is always one of the thing's photos (things._check_cover)

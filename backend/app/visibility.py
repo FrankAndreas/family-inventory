@@ -7,7 +7,7 @@ the two must say the same.
   never from outside (through the Cloudflare tunnel), whatever the switch says.
 - Attachments: whoever sees the thing sees its photos, manuals and others; the receipts (RECEIPT, WARRANTY) follow
   the price's rule, except that they go to whoever uploaded them (not whoever entered the price).
-- Things in the bin are seen only through the bin (Task 5)."""
+- Things and attachments in the bin are seen only through the bin (bin.py)."""
 
 from sqlalchemy import Select, or_, select, true
 from sqlalchemy.orm import Session
@@ -41,6 +41,12 @@ def sees_price(viewer: Viewer, thing: Thing) -> bool:
     )
 
 
+def sees_receipt(viewer: Viewer, thing: Thing, attachment: Attachment) -> bool:
+    """The receipts' rule apart from deletion, so the bin can ask whether someone could see one if it weren't in
+    it."""
+    return not viewer.outside and (viewer.is_parent or thing.price_public or attachment.uploaded_by == viewer.id)
+
+
 def sees_attachment(viewer: Viewer, thing: Thing, attachment: Attachment) -> bool:
     """Seeing the thing is not enough for a receipt: parents, whoever uploaded it, or the family with the switch on;
     never from outside, whatever the switch says (spec)."""
@@ -48,7 +54,7 @@ def sees_attachment(viewer: Viewer, thing: Thing, attachment: Attachment) -> boo
         return False
     if not attachment.is_receipt:
         return True
-    return not viewer.outside and (viewer.is_parent or thing.price_public or attachment.uploaded_by == viewer.id)
+    return sees_receipt(viewer, thing, attachment)
 
 
 def visible_things(db: Session, viewer: Viewer, deleted: bool = False) -> Select:

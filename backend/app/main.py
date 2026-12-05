@@ -8,7 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
-from . import attachments_api, config, database, database_setup, hub, things_api, users_api
+from . import attachments_api, bin as bin_rules, bin_api, config, database, database_setup, hub, things_api, users_api
+from . import timeutil
 from .errors import Refused, detail
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -20,6 +21,8 @@ def start(engine: Engine) -> None:
     people come from the family hub."""
     database.ensure_sqlite_folder(engine.url)
     database_setup.setup(engine)
+    with database.SessionLocal() as db:
+        bin_rules.purge_if_due(db, timeutil.utcnow())
     logger.info(
         "Family hub: %s (logins at %s, app key %s)", hub.client.hub_url(), hub.client.public_url(), hub.client.app_key()
     )
@@ -50,6 +53,7 @@ async def refused(_request: Request, exc: Refused) -> JSONResponse:
 app.include_router(users_api.router, prefix="/api")
 app.include_router(things_api.router, prefix="/api")
 app.include_router(attachments_api.router, prefix="/api")
+app.include_router(bin_api.router, prefix="/api")
 
 # Only the browser tests need this (their frontend runs on a port of its own); in Docker, nginx serves both
 if config.env("CORS_ORIGINS"):

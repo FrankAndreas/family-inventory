@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from . import auth, schemas, search, things, timeutil, visibility
+from . import auth, bin as bin_rules, schemas, search, things, timeutil, visibility
 from .database import get_db
 
 router = APIRouter(tags=["things"])
@@ -32,6 +32,22 @@ def update_thing(
 ):
     thing = things.get_visible(db, viewer, thing_id)
     return schemas.thing_out(viewer, things.update(db, viewer, thing, data))
+
+
+@router.delete("/things/{thing_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_thing(thing_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    things.delete(db, viewer, things.get_visible(db, viewer, thing_id))
+
+
+@router.post("/things/{thing_id}/dispose", response_model=schemas.ThingOut)
+def dispose_thing(
+    thing_id: str,
+    data: schemas.DisposeIn,
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    thing = things.get_visible(db, viewer, thing_id)
+    return schemas.thing_out(viewer, things.dispose(db, viewer, thing, data))
 
 
 def _visible(db: Session, viewer: auth.Viewer) -> list:
@@ -65,6 +81,8 @@ def list_things(
 
 @router.get("/home", response_model=schemas.HomeOut)
 def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    # The bin's purge has no scheduler (NAS): the start page is opened often enough
+    bin_rules.purge_if_due(db, timeutil.utcnow())
     found = _visible(db, viewer)
     recent = sorted((t for t in found if t.disposed_on is None), key=lambda t: t.created_at, reverse=True)[:6]
     return schemas.HomeOut(

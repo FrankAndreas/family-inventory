@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from . import visibility
+from . import bin as bin_rules, visibility
 from .auth import Viewer
 from .models import Attachment, AttachmentKind, Thing, UserRole, Visibility
 
@@ -71,6 +71,13 @@ class ThingPatch(BaseModel):
     # One of the thing's photos (things._check_cover); None: no picture
     cover_id: str | None = None
     fields: Annotated[list[FieldIn], Field(max_length=50)] = []
+
+
+class DisposeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    disposed_on: date
+    remove_manuals_and_photos: bool = False
 
 
 class ThingIn(ThingPatch):
@@ -215,4 +222,42 @@ def thing_summary(thing: Thing) -> ThingSummary:
         warranty_until=thing.warranty_until,
         disposed_on=thing.disposed_on,
         cover_id=thing.cover_id,
+    )
+
+
+class BinThing(ThingSummary):
+    deleted_at: datetime
+    purge_on: datetime
+
+
+class BinAttachment(AttachmentOut):
+    thing_id: str
+    thing_name: str
+    deleted_at: datetime
+    purge_on: datetime
+
+
+class BinOut(BaseModel):
+    things: list[BinThing]
+    attachments: list[BinAttachment]
+
+
+def bin_out(things: list[Thing], attachments: list[Attachment]) -> BinOut:
+    return BinOut(
+        things=[
+            BinThing(
+                **thing_summary(t).model_dump(), deleted_at=t.deleted_at, purge_on=bin_rules.purge_on(t.deleted_at)
+            )
+            for t in things
+        ],
+        attachments=[
+            BinAttachment(
+                **attachment_out(a).model_dump(),
+                thing_id=a.thing_id,
+                thing_name=a.thing.name,
+                deleted_at=a.deleted_at,
+                purge_on=bin_rules.purge_on(a.deleted_at),
+            )
+            for a in attachments
+        ],
     )

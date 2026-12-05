@@ -5,13 +5,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import attachments, models, schemas, timeutil
 from .auth import Viewer
 from .errors import Forbidden, NotFound, Refused
-from .timeutil import utcnow
 from .visibility import can_change, can_see, sees_attachment, sees_price
 
 PRICE_KEYS = ("price_cents", "price_public")
+BIN_ON_DISPOSAL = (models.AttachmentKind.PHOTO, models.AttachmentKind.MANUAL)
 
 
 def get_visible(db: Session, viewer: Viewer, thing_id: str) -> models.Thing:
@@ -113,7 +113,31 @@ def update(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.Thing
     _check_cover(viewer, thing, changes)
     _apply(thing, viewer, changes)
     # Also when only the custom fields changed (other rows: the ORM wouldn't touch this one's onupdate)
-    thing.updated_at = utcnow()
+    thing.updated_at = timeutil.utcnow()
+    db.commit()
+    db.refresh(thing)
+    return thing
+
+
+def delete(db: Session, viewer: Viewer, thing: models.Thing) -> None:
+    """Into the bin; its files go with it (a deleted thing hides them, visibility.sees_attachment)."""
+    if not can_change(viewer, thing):
+        raise Forbidden("parents_only")
+    thing.deleted_at = timeutil.utcnow()
+    db.commit()
+
+
+def dispose(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.DisposeIn) -> models.Thing:
+    """Gone from the household on a day; optionally its photos and manuals go to the bin (receipts stay: they are
+    the proof of purchase). Undone by a PATCH with disposed_on null, which doesn't bring the files back."""
+    if not can_change(viewer, thing):
+        raise Forbidden("parents_only")
+    thing.disposed_on = data.disposed_on
+    if data.remove_manuals_and_photos:
+        for attachment in thing.attachments:
+            if attachment.deleted_at is None and attachment.kind in BIN_ON_DISPOSAL:
+                attachments.to_bin(attachment)
+    thing.updated_at = timeutil.utcnow()
     db.commit()
     db.refresh(thing)
     return thing
