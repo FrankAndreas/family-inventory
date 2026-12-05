@@ -33,7 +33,11 @@ in through family-hub (FrankAndreas/family-hub). Worked out with the user in con
    - attachments with a type: Photo, Manual, Receipt, Warranty, Other; one photo is the picture of the thing;
    - links to the budget (booking, its item lines, or an investment it came from);
    - "given away / disposed" (archived) with a date **(my call)**: hidden from the start page and search by default,
-     kept so the receipt is still there.
+     kept so the receipt is still there. When marking a thing disposed, the user may delete its manuals and photos
+     (agreed); receipts stay unless deleted on their own.
+   - **30-day bin** (agreed for disposal; **my call:** for every delete): deleting an attachment or a whole thing moves
+     it to a bin for 30 days, where it can be restored; after that it and its files are gone for good. Things in the
+     bin follow the same visibility rules and never show up in search, counts or "ends soon".
 3. **Start page** (my call, agreed in conversation):
    ```
    ┌──────────────────────────────────────┐
