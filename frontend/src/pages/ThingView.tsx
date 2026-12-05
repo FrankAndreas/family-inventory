@@ -23,6 +23,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
+const sizeInKb = (file: Attachment) => Math.max(1, Math.round(file.size / 1024));
+
 function Files({ kind, files }: { kind: AttachmentKind; files: Attachment[] }) {
     const { t } = useTranslation();
     const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,8 @@ function Files({ kind, files }: { kind: AttachmentKind; files: Attachment[] }) {
                         <button
                             type="button"
                             onClick={() => downloadAttachment(file.id, file.filename).catch((e) => setError(errorMessage(e)))}
-                            aria-label={t('thing.download', { name: file.filename })}
+                            // The visible text (name and size) is part of the accessible name (WCAG 2.5.3)
+                            aria-label={t('thing.download', { name: `${file.filename} ${t('thing.size', { kb: sizeInKb(file) })}` })}
                             className="flex w-28 flex-col items-center gap-1 rounded-lg p-1 text-center text-xs hover:bg-hover"
                         >
                             {file.has_thumbnail ? (
@@ -46,7 +49,8 @@ function Files({ kind, files }: { kind: AttachmentKind; files: Attachment[] }) {
                                 <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-hover text-2xl" aria-hidden>📄</span>
                             )}
                             <span className="w-full truncate">{file.filename}</span>
-                            <span className="text-muted">{t('thing.size', { kb: Math.max(1, Math.round(file.size / 1024)) })}</span>
+                            {' '}
+                            <span className="text-muted">{t('thing.size', { kb: sizeInKb(file) })}</span>
                         </button>
                     </li>
                 ))}
