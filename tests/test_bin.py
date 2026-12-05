@@ -269,3 +269,36 @@ def test_deleting_twice_or_restoring_a_live_thing_is_not_found(client, admin_hea
     assert _post(client, admin_headers, f"/api/bin/things/{thing['id']}/restore").status_code == 404
     _delete(client, admin_headers, f"/api/things/{thing['id']}")
     assert _delete(client, admin_headers, f"/api/things/{thing['id']}").status_code == 404
+
+
+def test_one_file_that_cannot_be_removed_does_not_stop_the_purge(client, admin_headers, db, now, monkeypatch):
+    from app import bin as bin_rules, files, models
+
+    things = [create_thing(client, admin_headers, name=n) for n in ("Eins", "Zwei")]
+    photos = [upload(client, admin_headers, t["id"], "PHOTO") for t in things]
+    for thing in things:
+        _delete(client, admin_headers, f"/api/things/{thing['id']}")
+    real = files.remove
+
+    def stuck(attachment_id):
+        if attachment_id == photos[0]["id"]:
+            raise PermissionError("no")
+        real(attachment_id)
+
+    monkeypatch.setattr(files, "remove", stuck)
+    assert bin_rules.purge(db, now.at() + timedelta(days=31)) == 4
+    assert db.get(models.Thing, things[1]["id"]) is None
+    assert not files.path(photos[1]["id"]).exists()
+
+
+def test_a_failing_purge_never_breaks_home_or_start(client, admin_headers, db, monkeypatch):
+    from app import bin as bin_rules, database, database_setup, main
+
+    def broken(db, now):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(bin_rules, "purge", broken)
+    assert client.get("/api/home", headers=admin_headers).status_code == 200
+    monkeypatch.setattr(database_setup, "setup", lambda engine: None)
+    monkeypatch.setattr(bin_rules, "last_purge", None)
+    main.start(database.engine)

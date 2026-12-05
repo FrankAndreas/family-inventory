@@ -3,6 +3,7 @@ in it follows the live rules: only what the viewer could see and change if it we
 round the hidden things or the receipts. The routes are in bin_api.py. Blocking (database, files): the routes are
 plain `def`, FastAPI runs them in a worker thread."""
 
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -12,6 +13,8 @@ from . import files, models, timeutil
 from .auth import Viewer
 from .errors import Conflict, NotFound
 from .visibility import can_change, can_see, sees_receipt, visible_things
+
+logger = logging.getLogger(__name__)
 
 RETENTION = timedelta(days=30)
 PURGE_EVERY = timedelta(hours=1)
@@ -101,7 +104,11 @@ def purge(db: Session, now: datetime) -> int:
     db.commit()
     # After the commit: a file without a row is harmless leftover, a row without its file would be a broken link
     for attachment_id in gone:
-        files.remove(attachment_id)
+        try:
+            files.remove(attachment_id)
+        except OSError:
+            # The rows are gone for good already: one stuck file (permissions, busy) must not keep the others
+            logger.warning("Purge: file of attachment %s could not be removed", attachment_id, exc_info=True)
     return len(old_things) + len(gone)
 
 
@@ -110,4 +117,9 @@ def purge_if_due(db: Session, now: datetime) -> None:
     if last_purge is not None and now - last_purge < PURGE_EVERY:
         return
     last_purge = now
-    purge(db, now)
+    try:
+        purge(db, now)
+    except Exception:
+        # Housekeeping never takes down the start or the start page; the next hour tries again
+        db.rollback()
+        logger.exception("Purge of the bin failed")
