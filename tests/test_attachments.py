@@ -314,3 +314,33 @@ def test_shown_name_is_cleaned():
     assert shown_name(".bashrc", "application/pdf") == ".bashrc"
     assert len(shown_name("x" * 300 + ".pdf", "application/pdf")) == 200
     assert shown_name("x" * 300 + ".pdf", "application/pdf").endswith(".pdf")
+
+
+def test_child_cant_turn_a_parents_receipt_into_an_ordinary_file(client):
+    a, c = login(client), add_person("Kim")
+    thing = create_thing(client, a, name="Velo", owner_id=_id(client, c), visibility="ALL", price_public=True)
+    receipt = upload(client, a, thing["id"], kind="RECEIPT", pdf=True)
+    warranty = upload(client, a, thing["id"], kind="WARRANTY", pdf=True)
+    # The child sees them through the switch, and may change the thing, but not make them ordinary files
+    for hidden in (receipt, warranty):
+        assert client.get(f"/api/attachments/{hidden['id']}", headers=c).status_code == 200
+        for kind in ("OTHER", "PHOTO", "MANUAL"):
+            _refused(_patch_kind(client, c, hidden, kind), 403, "parents_only")
+    # Between the receipt kinds is fine: still a receipt
+    assert _patch_kind(client, c, receipt, "WARRANTY").json()["kind"] == "WARRANTY"
+    _patch_kind(client, c, receipt, "RECEIPT")
+    client.patch(f"/api/things/{thing['id']}", json={"price_public": False}, headers={**a, **CSRF})
+    _refused(client.get(f"/api/attachments/{receipt['id']}", headers=c), 404, "attachment_not_found")
+    # From outside it stays not found, also as an attempt to change it
+    _refused(_patch_kind(client, outside(**CSRF), receipt, "OTHER"), 404, "attachment_not_found")
+    _refused(client.get(f"/api/attachments/{receipt['id']}", headers=outside()), 404, "attachment_not_found")
+    assert [x["kind"] for x in _thing(client, a, thing)["attachments"]] == ["RECEIPT", "WARRANTY"]
+
+
+def test_uploader_and_parents_may_turn_a_receipt_into_a_file(client):
+    a, c = login(client), add_person("Kim")
+    thing = create_thing(client, a, name="Lego", owner_id=_id(client, c))
+    own = upload(client, c, thing["id"], kind="RECEIPT", pdf=True)
+    assert _patch_kind(client, c, own, "MANUAL").json()["kind"] == "MANUAL"
+    parents = upload(client, a, thing["id"], kind="WARRANTY", pdf=True)
+    assert _patch_kind(client, a, parents, "OTHER").json()["kind"] == "OTHER"

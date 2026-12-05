@@ -94,6 +94,15 @@ def change_kind(
 ) -> models.Attachment:
     thing = attachment.thing
     _check_change(viewer, thing, kind)
+    if attachment.is_receipt and kind not in models.RECEIPT_KINDS:
+        if viewer.outside:
+            # Can't happen (a receipt isn't visible from outside, get_visible says 404); kept so no future route
+            # can turn a receipt into an ordinary file through the tunnel
+            raise Forbidden("not_from_outside")
+        if not (viewer.is_parent or attachment.uploaded_by == viewer.id):
+            # A child who sees a parent's receipt only through the switch must not make it an ordinary file: it
+            # would stay visible to them after the switch goes off, and be served from outside
+            raise Forbidden("parents_only")
     attachment.kind = kind
     if kind != models.AttachmentKind.PHOTO and thing.cover_id == attachment.id:
         # The cover is always one of the thing's photos (things._check_cover)
