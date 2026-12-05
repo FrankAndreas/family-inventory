@@ -1,0 +1,151 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router-dom';
+import { errorMessage } from '../api';
+import AuthImage from '../components/AuthImage';
+import Notes from '../components/Notes';
+import WarrantyBadge from '../components/WarrantyBadge';
+import { formatDate, formatPrice } from '../format';
+import { attachmentPath, downloadAttachment, fetchThing, thumbnailPath } from '../things';
+import type { Attachment, AttachmentKind, Thing } from '../types';
+import { CARD, ERROR, PAGE } from '../ui';
+
+const KINDS: AttachmentKind[] = ['PHOTO', 'MANUAL', 'RECEIPT', 'WARRANTY', 'OTHER'];
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="flex gap-3 py-1">
+            <dt className="w-32 shrink-0 text-muted">{label}</dt>
+            <dd className="min-w-0 break-words">{children}</dd>
+        </div>
+    );
+}
+
+function Files({ kind, files }: { kind: AttachmentKind; files: Attachment[] }) {
+    const { t } = useTranslation();
+    const [error, setError] = useState<string | null>(null);
+    if (!files.length) return null;
+    return (
+        <section className="space-y-2">
+            <h3 className="font-medium">{t(`kinds.${kind}`)}</h3>
+            {error && <p className={ERROR} role="alert">{error}</p>}
+            <ul className="flex flex-wrap gap-3">
+                {files.map((file) => (
+                    <li key={file.id}>
+                        <button
+                            type="button"
+                            onClick={() => downloadAttachment(file.id, file.filename).catch((e) => setError(errorMessage(e)))}
+                            aria-label={t('thing.download', { name: file.filename })}
+                            className="flex w-28 flex-col items-center gap-1 rounded-lg p-1 text-center text-xs hover:bg-hover"
+                        >
+                            {file.has_thumbnail ? (
+                                <AuthImage src={thumbnailPath(file.id)} alt="" className="h-20 w-20 rounded-lg object-cover" />
+                            ) : (
+                                <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-hover text-2xl" aria-hidden>📄</span>
+                            )}
+                            <span className="w-full truncate">{file.filename}</span>
+                            <span className="text-muted">{t('thing.size', { kb: Math.max(1, Math.round(file.size / 1024)) })}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+// A new key per thing: the page starts empty when the address changes to another thing
+export default function ThingView() {
+    const { id } = useParams();
+    return <ThingBody key={id} id={id ?? ''} />;
+}
+
+function ThingBody({ id }: { id: string }) {
+    const { t } = useTranslation();
+    const [thing, setThing] = useState<Thing | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let current = true;
+        fetchThing(id)
+            .then((found) => current && setThing(found))
+            .catch((e) => current && setError(errorMessage(e)));
+        return () => {
+            current = false;
+        };
+    }, [id]);
+
+    const back = <Link to="/sachen" className="text-accent hover:underline">{t('common.backToList')}</Link>;
+    if (error) {
+        return (
+            <div className={`${PAGE} space-y-3`}>
+                <p className={ERROR} role="alert">{error}</p>
+                {back}
+            </div>
+        );
+    }
+    if (!thing) return <p className="text-muted">{t('common.loading')}</p>;
+
+    const owner = thing.owner_removed ? t('common.removed') : (thing.owner_name ?? t('common.household'));
+    const what = [thing.manufacturer, thing.model].filter(Boolean).join(' ');
+    const byKind = (kind: AttachmentKind) => thing.attachments.filter((a) => a.kind === kind);
+
+    return (
+        <article className={`${PAGE} space-y-4`}>
+            {back}
+            {thing.cover_id && (
+                <AuthImage
+                    src={attachmentPath(thing.cover_id)}
+                    alt={t('thing.cover', { name: thing.name })}
+                    className="max-h-80 w-full rounded-xl object-contain"
+                />
+            )}
+            <header className="space-y-1">
+                <h1 className="text-2xl font-semibold">{thing.name}</h1>
+                {what && <p className="text-muted">{what}</p>}
+                {thing.disposed_on ? (
+                    <p className="text-sm text-muted">{t('thing.disposedOn')} {formatDate(thing.disposed_on)}</p>
+                ) : (
+                    <WarrantyBadge until={thing.warranty_until} withDays />
+                )}
+            </header>
+            <div className={CARD}>
+                <dl>
+                    <Fact label={t('thing.owner')}>{owner}</Fact>
+                    <Fact label={t('thing.visibility')}>{t(`visibility.${thing.visibility}`)}</Fact>
+                    {thing.location && <Fact label={t('thing.location')}>{thing.location}</Fact>}
+                    {thing.shop && <Fact label={t('thing.shop')}>{thing.shop}</Fact>}
+                    {thing.purchase_date && <Fact label={t('thing.purchaseDate')}>{formatDate(thing.purchase_date)}</Fact>}
+                    {thing.price_cents != null && <Fact label={t('thing.price')}>{formatPrice(thing.price_cents)}</Fact>}
+                    {thing.warranty_until && <Fact label={t('thing.warranty')}>{formatDate(thing.warranty_until)}</Fact>}
+                </dl>
+            </div>
+            {thing.fields.length > 0 && (
+                <section className={`${CARD} space-y-1`}>
+                    <h2 className="font-semibold">{t('thing.fields')}</h2>
+                    <dl>
+                        {thing.fields.map((f, i) => (
+                            <Fact key={i} label={f.label}>{f.value}</Fact>
+                        ))}
+                    </dl>
+                </section>
+            )}
+            {thing.notes && (
+                <section className={`${CARD} space-y-1`}>
+                    <h2 className="font-semibold">{t('thing.notes')}</h2>
+                    <Notes text={thing.notes} />
+                </section>
+            )}
+            {(thing.attachments.length > 0 || thing.receipts_hidden > 0) && (
+                <section className={`${CARD} space-y-3`}>
+                    <h2 className="font-semibold">{t('thing.attachments')}</h2>
+                    {KINDS.map((kind) => (
+                        <Files key={kind} kind={kind} files={byKind(kind)} />
+                    ))}
+                    {thing.receipts_hidden > 0 && (
+                        <p className="text-sm text-muted">{t('thing.receiptsHidden', { count: thing.receipts_hidden })}</p>
+                    )}
+                </section>
+            )}
+        </article>
+    );
+}
