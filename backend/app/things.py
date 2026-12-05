@@ -9,7 +9,7 @@ from . import models, schemas
 from .auth import Viewer
 from .errors import Forbidden, NotFound, Refused
 from .timeutil import utcnow
-from .visibility import can_change, can_see, sees_price
+from .visibility import can_change, can_see, sees_attachment, sees_price
 
 PRICE_KEYS = ("price_cents", "price_public")
 
@@ -57,6 +57,17 @@ def _check_private(db: Session, owner_id: int | None, visibility: models.Visibil
         raise Refused("owner_removed")
 
 
+def _check_cover(viewer: Viewer, thing: models.Thing | None, changes: dict[str, Any]) -> None:
+    """The cover is one of the thing's own photos the viewer sees; None takes the picture away. A new thing has no
+    attachments yet (`thing` None), so nothing can be its cover."""
+    cover_id = changes.get("cover_id")
+    if cover_id is None:
+        return
+    photo = None if thing is None else next((a for a in thing.attachments if a.id == cover_id), None)
+    if photo is None or photo.kind != models.AttachmentKind.PHOTO or not sees_attachment(viewer, thing, photo):
+        raise Refused("cover_not_a_photo")
+
+
 def _apply(thing: models.Thing, viewer: Viewer, changes: dict[str, Any]) -> None:
     fields = changes.pop("fields", None)
     if "price_cents" in changes:
@@ -79,6 +90,7 @@ def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
     _check_price(viewer, changes, sees=True)
     _check_new_owner(db, data.owner_id)
     _check_private(db, data.owner_id, data.visibility)
+    _check_cover(viewer, None, changes)
     thing = models.Thing(created_by=viewer.id, visibility=data.visibility)
     _apply(thing, viewer, changes)
     db.add(thing)
@@ -98,6 +110,7 @@ def update(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.Thing
             raise Forbidden("parents_only")
         _check_new_owner(db, changes["owner_id"])
     _check_private(db, changes.get("owner_id", thing.owner_id), changes.get("visibility", thing.visibility))
+    _check_cover(viewer, thing, changes)
     _apply(thing, viewer, changes)
     # Also when only the custom fields changed (other rows: the ORM wouldn't touch this one's onupdate)
     thing.updated_at = utcnow()

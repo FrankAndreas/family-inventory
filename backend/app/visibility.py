@@ -5,13 +5,15 @@ the two must say the same.
 - ALL: everyone; PARENTS: the parents and the owner; ONLY_ME: the owner only (a child may hide from the parents).
 - The price: parents, whoever entered it, or everyone who sees the thing when the switch `price_public` is on;
   never from outside (through the Cloudflare tunnel), whatever the switch says.
+- Attachments: whoever sees the thing sees its photos, manuals and others; the receipts (RECEIPT, WARRANTY) follow
+  the price's rule, except that they go to whoever uploaded them (not whoever entered the price).
 - Things in the bin are seen only through the bin (Task 5)."""
 
 from sqlalchemy import Select, or_, select, true
 from sqlalchemy.orm import Session
 
 from .auth import Viewer
-from .models import Thing, Visibility
+from .models import Attachment, Thing, Visibility
 
 
 def _sees_by_visibility(viewer: Viewer, thing: Thing) -> bool:
@@ -37,6 +39,16 @@ def sees_price(viewer: Viewer, thing: Thing) -> bool:
         and can_see(viewer, thing)
         and (viewer.is_parent or thing.price_public or thing.price_entered_by == viewer.id)
     )
+
+
+def sees_attachment(viewer: Viewer, thing: Thing, attachment: Attachment) -> bool:
+    """Seeing the thing is not enough for a receipt: parents, whoever uploaded it, or the family with the switch on;
+    never from outside, whatever the switch says (spec)."""
+    if attachment.thing_id != thing.id or attachment.deleted_at is not None or not can_see(viewer, thing):
+        return False
+    if not attachment.is_receipt:
+        return True
+    return not viewer.outside and (viewer.is_parent or thing.price_public or attachment.uploaded_by == viewer.id)
 
 
 def visible_things(db: Session, viewer: Viewer, deleted: bool = False) -> Select:

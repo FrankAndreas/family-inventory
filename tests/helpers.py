@@ -39,3 +39,37 @@ def create_thing(client, headers, **fields) -> dict:
     response = client.post("/api/things", json=fields, headers={**headers, **CSRF})
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def image_bytes(fmt="JPEG", size=(40, 20), **save) -> bytes:
+    """A small invented picture made with Pillow (no real photos in the repo)."""
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(out, fmt, **save)
+    return out.getvalue()
+
+
+# The smallest file a PDF viewer accepts as one (an empty page); invented, like everything here
+PDF = (
+    b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+)
+
+
+def upload(client, headers, thing_id, kind, pdf=False) -> dict:
+    """A file attached through the API (a small PDF, or else a small JPEG): its JSON as the app answers it."""
+    if pdf:
+        name, data, content_type = "beleg.pdf", PDF, "application/pdf"
+    else:
+        name, data, content_type = "foto.jpg", image_bytes(), "image/jpeg"
+    response = client.post(
+        f"/api/things/{thing_id}/attachments",
+        files={"file": (name, data, content_type)},
+        data={"kind": kind},
+        headers={**headers, **CSRF},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()

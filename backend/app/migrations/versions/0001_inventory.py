@@ -1,4 +1,4 @@
-"""The inventory's people (they come from the family hub) and their things
+"""The inventory's people (they come from the family hub), their things and the things' files
 
 Revision ID: 0001
 Revises:
@@ -71,9 +71,37 @@ def upgrade() -> None:
         sa.Column("value", sa.String(500), nullable=False),
     )
     op.create_index("ix_thing_fields_thing_id", "thing_fields", ["thing_id"])
+    op.create_table(
+        "attachments",
+        sa.Column("id", sa.String(36), primary_key=True),
+        sa.Column(
+            "thing_id",
+            sa.String(36),
+            sa.ForeignKey("things.id", ondelete="CASCADE", name="fk_attachments_thing_id_things"),
+            nullable=False,
+        ),
+        sa.Column(
+            "kind", sa.Enum("PHOTO", "MANUAL", "RECEIPT", "WARRANTY", "OTHER", name="attachmentkind"), nullable=False
+        ),
+        sa.Column("filename", sa.String(200), nullable=False),
+        sa.Column("content_type", sa.String(100), nullable=False),
+        sa.Column("size", sa.Integer, nullable=False),
+        sa.Column("has_thumbnail", sa.Boolean, nullable=False, server_default=sa.false()),
+        sa.Column(
+            "uploaded_by",
+            sa.Integer,
+            sa.ForeignKey("users.id", name="fk_attachments_uploaded_by_users"),
+            nullable=False,
+        ),
+        sa.Column("created_at", sa.DateTime, nullable=False),
+        sa.Column("deleted_at", sa.DateTime),
+    )
+    op.create_index("ix_attachments_thing_id", "attachments", ["thing_id"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_attachments_thing_id", "attachments")
+    op.drop_table("attachments")
     op.drop_index("ix_thing_fields_thing_id", "thing_fields")
     op.drop_table("thing_fields")
     op.drop_table("things")

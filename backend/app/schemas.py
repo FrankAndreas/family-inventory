@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from . import visibility
 from .auth import Viewer
-from .models import Thing, UserRole, Visibility
+from .models import Attachment, AttachmentKind, Thing, UserRole, Visibility
 
 Language = Literal["de", "en"]
 
@@ -68,6 +68,8 @@ class ThingPatch(BaseModel):
     price_public: bool = False
     warranty_until: date | None = None
     disposed_on: date | None = None
+    # One of the thing's photos (things._check_cover); None: no picture
+    cover_id: str | None = None
     fields: Annotated[list[FieldIn], Field(max_length=50)] = []
 
 
@@ -80,6 +82,37 @@ class ThingIn(ThingPatch):
 class FieldOut(BaseModel):
     label: str
     value: str
+
+
+class AttachmentOut(BaseModel):
+    id: str
+    kind: AttachmentKind
+    # The uploaded name, only shown; the file is fetched by the id
+    filename: str
+    content_type: str
+    size: int
+    has_thumbnail: bool
+    uploaded_by: int
+    created_at: datetime
+
+
+class AttachmentPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: AttachmentKind
+
+
+def attachment_out(attachment: Attachment) -> AttachmentOut:
+    return AttachmentOut(
+        id=attachment.id,
+        kind=attachment.kind,
+        filename=attachment.filename,
+        content_type=attachment.content_type,
+        size=attachment.size,
+        has_thumbnail=attachment.has_thumbnail,
+        uploaded_by=attachment.uploaded_by,
+        created_at=attachment.created_at,
+    )
 
 
 class ThingOut(BaseModel):
@@ -108,12 +141,19 @@ class ThingOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     fields: list[FieldOut]
+    # Only those the viewer sees (visibility.sees_attachment): a receipt left out isn't in the answer at all
+    attachments: list[AttachmentOut]
+    # How many receipts were left out, so the page can say "1 Beleg nur für Eltern"; from outside always 0, receipts
+    # don't exist there
+    receipts_hidden: int
 
 
 def thing_out(viewer: Viewer, thing: Thing) -> ThingOut:
     """The thing as the viewer may see it: the only place that decides what goes out."""
     hidden = not visibility.sees_price(viewer, thing)
     owner = thing.owner
+    present = [a for a in thing.attachments if a.deleted_at is None]
+    shown = [a for a in present if visibility.sees_attachment(viewer, thing, a)]
     return ThingOut(
         id=thing.id,
         name=thing.name,
@@ -138,6 +178,8 @@ def thing_out(viewer: Viewer, thing: Thing) -> ThingOut:
         created_at=thing.created_at,
         updated_at=thing.updated_at,
         fields=[FieldOut(label=f.label, value=f.value) for f in thing.fields],
+        attachments=[attachment_out(a) for a in shown],
+        receipts_hidden=0 if viewer.outside else len(present) - len(shown),
     )
 
 

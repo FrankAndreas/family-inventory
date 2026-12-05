@@ -74,7 +74,8 @@ class Thing(Base):
     price_public = Column(Boolean, default=False, nullable=False)
     warranty_until = Column(Date)
     disposed_on = Column(Date)
-    # The attachment shown as the thing's picture (Task 4)
+    # The attachment shown as the thing's picture: one of its photos (things._check_cover); no foreign key, so a
+    # photo and the thing never need deleting in a particular order
     cover_id = Column(String(36))
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
@@ -85,6 +86,14 @@ class Thing(Base):
     owner = relationship(User, foreign_keys=[owner_id])
     fields = relationship(
         "ThingField", order_by="ThingField.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+    # All of them, also those in the bin and receipts: who sees which is visibility.sees_attachment's
+    attachments = relationship(
+        "Attachment",
+        order_by="Attachment.created_at",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        back_populates="thing",
     )
 
 
@@ -98,3 +107,43 @@ class ThingField(Base):
     position = Column(Integer, nullable=False)
     label = Column(String(60), nullable=False)
     value = Column(String(500), nullable=False)
+
+
+class AttachmentKind(str, enum.Enum):
+    PHOTO = "PHOTO"
+    MANUAL = "MANUAL"
+    # Receipts and warranties are "the receipts": parents only, never from outside (visibility.sees_attachment)
+    RECEIPT = "RECEIPT"
+    WARRANTY = "WARRANTY"
+    OTHER = "OTHER"
+
+
+RECEIPT_KINDS = (AttachmentKind.RECEIPT, AttachmentKind.WARRANTY)
+
+
+class Attachment(Base):
+    """A file of a thing. The file is stored under the id (files.py), never under the uploaded name."""
+
+    __tablename__ = "attachments"
+
+    # A uuid: a file's URL doesn't let anyone count through hidden ones
+    id = Column(String(36), primary_key=True, default=_new_id)
+    thing_id = Column(String(36), ForeignKey("things.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(Enum(AttachmentKind), nullable=False)
+    # Only shown (and offered when the file is downloaded); cleaned of paths and control characters
+    filename = Column(String(200), nullable=False)
+    # What is stored: image/jpeg (every picture is turned into one) or application/pdf
+    content_type = Column(String(100), nullable=False)
+    size = Column(Integer, nullable=False)
+    has_thumbnail = Column(Boolean, default=False, nullable=False)
+    # Whoever uploaded a receipt always sees it (spec)
+    uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    # Set: in the bin (30 days)
+    deleted_at = Column(DateTime)
+
+    thing = relationship(Thing, back_populates="attachments")
+
+    @property
+    def is_receipt(self) -> bool:
+        return self.kind in RECEIPT_KINDS
