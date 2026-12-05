@@ -20,7 +20,8 @@ FILE_HEADERS = {"Cache-Control": "private", "X-Content-Type-Options": "nosniff"}
 
 
 async def _read(upload: UploadFile) -> bytes:
-    """The upload, read in pieces and given up on at 25 MB + 1 byte, so a bigger file is never held whole."""
+    """The upload, read in pieces and given up on at 25 MB + 1 byte, so a bigger file is never held in memory whole.
+    The body itself has already been received (spooled by the form parser); nginx's 26m is what caps the transfer."""
     chunks: list[bytes] = []
     total = 0
     while chunk := await upload.read(CHUNK):

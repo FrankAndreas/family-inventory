@@ -23,9 +23,13 @@ def get_visible(db: Session, viewer: Viewer, thing_id: str) -> models.Thing:
     return thing
 
 
-def _check_price(viewer: Viewer, changes: dict[str, Any], sees: bool) -> None:
+def _check_price(viewer: Viewer, changes: dict[str, Any], sees: bool, public_now: bool = False) -> None:
     """From outside never a price (spec); the switch is the parents'; and who doesn't see the price can't overwrite
-    it, so a partial change by a child on a gift leaves price and who entered it as they were."""
+    it, so a partial change by a child on a gift leaves price and who entered it as they were. `public_now`: the
+    switch as stored (a new thing: off). A child sending the switch as it is changes nothing, so that is no reason
+    to refuse (the page's form sends the whole thing)."""
+    if not viewer.is_parent and changes.get("price_public", public_now) == public_now:
+        changes.pop("price_public", None)
     sent = [key for key in PRICE_KEYS if key in changes]
     if not sent:
         return
@@ -58,13 +62,18 @@ def _check_private(db: Session, owner_id: int | None, visibility: models.Visibil
 
 
 def _check_cover(viewer: Viewer, thing: models.Thing | None, changes: dict[str, Any]) -> None:
-    """The cover is one of the thing's own photos the viewer sees; None takes the picture away. A new thing has no
-    attachments yet (`thing` None), so nothing can be its cover."""
+    """The cover is one of the thing's own photos (a picture: with a thumbnail) the viewer sees; None takes it away.
+    A new thing has no attachments yet (`thing` None), so nothing can be its cover."""
     cover_id = changes.get("cover_id")
     if cover_id is None:
         return
     photo = None if thing is None else next((a for a in thing.attachments if a.id == cover_id), None)
-    if photo is None or photo.kind != models.AttachmentKind.PHOTO or not sees_attachment(viewer, thing, photo):
+    if (
+        photo is None
+        or photo.kind != models.AttachmentKind.PHOTO
+        or not photo.has_thumbnail
+        or not sees_attachment(viewer, thing, photo)
+    ):
         raise Refused("cover_not_a_photo")
 
 
@@ -104,7 +113,7 @@ def update(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.Thing
     if not can_change(viewer, thing):
         raise Forbidden("parents_only")
     changes = data.model_dump(exclude_unset=True)
-    _check_price(viewer, changes, sees=sees_price(viewer, thing))
+    _check_price(viewer, changes, sees=sees_price(viewer, thing), public_now=thing.price_public)
     if "owner_id" in changes and changes["owner_id"] != thing.owner_id:
         if not viewer.is_parent:
             raise Forbidden("parents_only")

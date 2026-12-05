@@ -301,17 +301,44 @@ def test_cover_must_be_a_photo_of_the_thing(client):
     assert _set_cover(client, a, thing, None).json()["cover_id"] is None
 
 
+def test_a_pdf_is_never_a_photo(client):
+    a = login(client)
+    thing = create_thing(client, a, name="Kühlschrank")
+    _refused(_send(client, a, thing["id"], "anleitung.pdf", PDF, "application/pdf", "PHOTO"), 400, "photo_not_an_image")
+    assert _thing(client, a, thing)["attachments"] == []
+    assert not (config.data_dir() / "files").exists() or not any((config.data_dir() / "files").iterdir())
+    manual = upload(client, a, thing["id"], kind="MANUAL", pdf=True)
+    _refused(_patch_kind(client, a, manual, "PHOTO"), 400, "photo_not_an_image")
+    _refused(_set_cover(client, a, thing, manual["id"]), 400, "cover_not_a_photo")
+    assert [x["kind"] for x in _thing(client, a, thing)["attachments"]] == ["MANUAL"]
+
+
+def test_cover_without_a_thumbnail_is_refused(client, db):
+    """A PDF stored as a photo before photos had to be pictures still can't become the cover."""
+    from app import models
+
+    a = login(client)
+    thing = create_thing(client, a, name="Ofen")
+    manual = upload(client, a, thing["id"], kind="MANUAL", pdf=True)
+    db.get(models.Attachment, manual["id"]).kind = models.AttachmentKind.PHOTO
+    db.commit()
+    _refused(_set_cover(client, a, thing, manual["id"]), 400, "cover_not_a_photo")
+
+
 def test_shown_name_is_cleaned():
     """The browser's name is only shown: no folders, no control characters (the test client escapes those, so they
     are checked here directly), ".jpg" for what is stored as a JPEG, at most 200 characters."""
     from app.attachments import shown_name
 
     assert shown_name('C:\\Users\\x\\Anleitung "Herd"\r\n.pdf', "application/pdf") == 'Anleitung "Herd".pdf'
-    assert shown_name("../../etc/passwd", "application/pdf") == "passwd"
-    assert shown_name("rechnung\u202efdp.exe", "application/pdf") == "rechnungfdp.exe"
+    assert shown_name("../../etc/passwd", "application/pdf") == "passwd.pdf"
+    assert shown_name("rechnung\u202efdp.exe", "application/pdf") == "rechnungfdp.pdf"
     assert shown_name("IMG_0001.HEIC", "image/jpeg") == "IMG_0001.jpg"
-    assert shown_name("", "image/jpeg") == "datei.jpg" and shown_name("..", "application/pdf") == "datei"
-    assert shown_name(".bashrc", "application/pdf") == ".bashrc"
+    assert shown_name("", "image/jpeg") == "datei.jpg" and shown_name("..", "application/pdf") == "datei.pdf"
+    assert shown_name(".bashrc", "application/pdf") == ".bashrc.pdf"
+    assert shown_name("anleitung.exe", "application/pdf") == "anleitung.pdf"
+    assert shown_name("Anleitung", "application/pdf") == "Anleitung.pdf"
+    assert shown_name("Anleitung.PDF", "application/pdf") == "Anleitung.PDF"
     assert len(shown_name("x" * 300 + ".pdf", "application/pdf")) == 200
     assert shown_name("x" * 300 + ".pdf", "application/pdf").endswith(".pdf")
 

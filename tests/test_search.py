@@ -108,6 +108,19 @@ def test_home_lists_ending_soon_and_the_last_six(client, today):
     assert home["recent"][0]["name"] == "Bald"
 
 
+def test_home_recent_is_the_same_for_things_added_at_once(client, db):
+    from app import models
+
+    a = login(client)
+    made = [create_thing(client, a, name=f"Gleichzeitig {i}")["id"] for i in range(8)]
+    moment = db.get(models.Thing, made[0]).created_at
+    for thing_id in made:
+        db.get(models.Thing, thing_id).created_at = moment
+    db.commit()
+    recent = [t["id"] for t in client.get("/api/home", headers=a).json()["recent"]]
+    assert recent == sorted(made, reverse=True)[:6]
+
+
 def test_ending_soon_window(today):
     day = date(2026, 10, 30)
     things = [

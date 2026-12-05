@@ -294,11 +294,17 @@ def test_one_file_that_cannot_be_removed_does_not_stop_the_purge(client, admin_h
 def test_a_failing_purge_never_breaks_home_or_start(client, admin_headers, db, monkeypatch):
     from app import bin as bin_rules, database, database_setup, main
 
+    calls = []
+
     def broken(db, now):
+        calls.append(now)
         raise RuntimeError("boom")
 
     monkeypatch.setattr(bin_rules, "purge", broken)
+    # Due now (logging in may have run it already), so the page really meets the failing purge
+    monkeypatch.setattr(bin_rules, "last_purge", None)
     assert client.get("/api/home", headers=admin_headers).status_code == 200
+    assert len(calls) == 1
     monkeypatch.setattr(database_setup, "setup", lambda engine: None)
     monkeypatch.setattr(bin_rules, "last_purge", None)
     main.start(database.engine)

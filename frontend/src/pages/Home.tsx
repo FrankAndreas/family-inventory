@@ -50,7 +50,7 @@ export default function Home() {
             {home && (
                 <>
                     <section aria-labelledby="ending" className="space-y-2">
-                        <h2 id="ending" className="text-lg font-semibold">{t('home.endingSoon')}</h2>
+                        <h2 id="ending" className="text-lg font-semibold">{t('home.endingSoon', { count: home.ending_soon.length })}</h2>
                         {home.ending_soon.length ? (
                             <ul className="space-y-2">{home.ending_soon.map((x) => <ThingRow key={x.id} thing={x} />)}</ul>
                         ) : (

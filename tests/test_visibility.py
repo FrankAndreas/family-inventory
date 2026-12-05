@@ -74,6 +74,43 @@ def test_own_price_stays_visible_to_the_child(client):
     assert client.get(f"/api/things/{thing['id']}", headers=c).json()["price_cents"] == 45000
 
 
+def test_child_adds_the_price_of_their_own_thing_later(client):
+    c = add_person("Kim")
+    kim_id = client.get("/api/me", headers=c).json()["id"]
+    thing = create_thing(client, c, name="Skateboard", owner_id=kim_id, visibility="ALL")
+    assert thing["price_hidden"] is False
+    url = f"/api/things/{thing['id']}"
+    added = client.patch(url, json={"price_cents": 7900}, headers={**c, **CSRF})
+    assert added.status_code == 200, added.text
+    assert added.json()["price_cents"] == 7900 and added.json()["price_entered_by"] == kim_id
+    # Clearing the price doesn't lock the child out: they can enter it again
+    cleared = client.patch(url, json={"price_cents": None}, headers={**c, **CSRF})
+    assert cleared.status_code == 200 and cleared.json()["price_hidden"] is False
+    again = client.patch(url, json={"price_cents": 8500}, headers={**c, **CSRF})
+    assert again.status_code == 200, again.text
+    assert client.get(url, headers=c).json()["price_cents"] == 8500
+
+
+def test_child_cant_price_a_gift_without_one(client):
+    """A parent's thing for the child: its price is the parents', also while it has none."""
+    a, c = login(client), add_person("Kim")
+    kim_id = client.get("/api/me", headers=c).json()["id"]
+    thing = create_thing(client, a, name="Puppenhaus", owner_id=kim_id, visibility="ALL")
+    assert client.get(f"/api/things/{thing['id']}", headers=c).json()["price_hidden"] is True
+    refused = client.patch(f"/api/things/{thing['id']}", json={"price_cents": 1}, headers={**c, **CSRF})
+    assert refused.status_code == 403 and refused.json()["detail"] == "parents_only"
+
+
+def test_a_parents_price_on_the_childs_thing_is_hidden_from_the_child(client):
+    a, c = login(client), add_person("Kim")
+    kim_id = client.get("/api/me", headers=c).json()["id"]
+    thing = create_thing(client, c, name="Gitarre", owner_id=kim_id, visibility="ALL")
+    set_by_parent = client.patch(f"/api/things/{thing['id']}", json={"price_cents": 29900}, headers={**a, **CSRF})
+    assert set_by_parent.status_code == 200
+    seen = client.get(f"/api/things/{thing['id']}", headers=c).json()
+    assert seen["price_hidden"] is True and seen["price_cents"] is None
+
+
 def test_outside_never_gets_the_price(client):
     thing = create_thing(client, login(client), name="TV", visibility="ALL", price_cents=89900, price_public=True)
     seen = client.get(f"/api/things/{thing['id']}", headers=outside()).json()

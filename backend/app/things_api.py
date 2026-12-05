@@ -84,7 +84,9 @@ def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(g
     # The bin's purge has no scheduler (NAS): the start page is opened often enough
     bin_rules.purge_if_due(db, timeutil.utcnow())
     found = _visible(db, viewer)
-    recent = sorted((t for t in found if t.disposed_on is None), key=lambda t: t.created_at, reverse=True)[:6]
+    # The id settles things added in the same moment, so the list doesn't change between two visits
+    current = (t for t in found if t.disposed_on is None)
+    recent = sorted(current, key=lambda t: (t.created_at, t.id), reverse=True)[:6]
     return schemas.HomeOut(
         ending_soon=[schemas.thing_summary(t) for t in search.ending_soon(found, timeutil.today())],
         recent=[schemas.thing_summary(t) for t in recent],

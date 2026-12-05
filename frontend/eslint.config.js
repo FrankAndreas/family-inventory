@@ -21,7 +21,7 @@ export default defineConfig([
     },
   },
   {
-    // The React side (pages, components, hooks) gets its data through the modules in src (plan.ts, recipes.ts, ...),
+    // The React side (pages, components, hooks) gets its data through the modules in src (things.ts, users.ts, ...),
     // never an HTTP client itself: one place per backend route, and its types next to it
     files: ['src/**/*.tsx', 'src/hooks/**'],
     rules: {
@@ -33,14 +33,14 @@ export default defineConfig([
             {
               regex: '(^|/)api(\\.ts)?$',
               importNames: ['default'],
-              message: 'Call the backend through a module in src (plan.ts, recipes.ts, ...), not the api client.',
+              message: 'Call the backend through a module in src (things.ts, users.ts, ...), not the api client.',
             },
           ],
         },
       ],
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'Call the backend through a module in src (e.g. settings.ts), not fetch.' },
+        { name: 'fetch', message: 'Call the backend through a module in src (e.g. things.ts), not fetch.' },
       ],
       'no-restricted-properties': [
         'error',

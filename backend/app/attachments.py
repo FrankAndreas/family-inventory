@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import files, models, timeutil
 from .auth import Viewer
-from .errors import Forbidden, NotFound
+from .errors import Forbidden, NotFound, Refused
 from .visibility import can_change, sees_attachment
 
 # Shown when the browser sends no usable name
@@ -25,14 +25,24 @@ def _check_change(viewer: Viewer, thing: models.Thing, kind: models.AttachmentKi
 
 
 def check_upload(viewer: Viewer, thing: models.Thing, kind: models.AttachmentKind) -> None:
-    """Before the upload is read: who may not attach this doesn't get to send 25 MB first."""
+    """Before the upload is read into memory and decoded. The request's body has already been received by then (the
+    form is parsed before the route runs), so this saves the work, not the transfer: the real cap on what anyone can
+    send is nginx's client_max_body_size (26m)."""
     _check_change(viewer, thing, kind)
+
+
+def _check_photo(kind: models.AttachmentKind, has_thumbnail: bool) -> None:
+    """A photo is a picture (one with a thumbnail): a PDF filed as a photo would become the cover and show as
+    nothing."""
+    if kind == models.AttachmentKind.PHOTO and not has_thumbnail:
+        raise Refused("photo_not_an_image")
 
 
 def shown_name(filename: str | None, content_type: str) -> str:
     """The uploaded name, only for showing and as the download's name: no folders (a browser on Windows may send
-    them), no control characters (they would break the Content-Disposition header), and ".jpg" for a picture, which
-    is stored as a JPEG whatever it was (a .heic file would otherwise download under the wrong type)."""
+    them), no control characters (they would break the Content-Disposition header), ".jpg" for a picture, which
+    is stored as a JPEG whatever it was (a .heic file would otherwise download under the wrong type), and ".pdf"
+    for a PDF (whatever name it was sent under)."""
     name = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
     name = "".join(ch for ch in name if ch.isprintable()).strip()
     if name.strip(".") == "":
@@ -43,6 +53,8 @@ def shown_name(filename: str | None, content_type: str) -> str:
         stem, suffix = name, ""
     if content_type == files.JPEG and suffix.lower() not in ("jpg", "jpeg"):
         suffix = "jpg"
+    if content_type == files.PDF and suffix.lower() != "pdf":
+        suffix = "pdf"
     suffix = f".{suffix}" if suffix else ""
     return (stem[: max(0, MAX_NAME - len(suffix))] + suffix)[:MAX_NAME]
 
@@ -58,6 +70,11 @@ def add(
 ) -> models.Attachment:
     attachment_id = str(uuid.uuid4())
     stored_type, size, has_thumbnail = files.store(data, content_type, attachment_id)
+    try:
+        _check_photo(kind, has_thumbnail)
+    except Refused:
+        files.remove(attachment_id)
+        raise
     attachment = models.Attachment(
         id=attachment_id,
         thing_id=thing.id,
@@ -126,6 +143,7 @@ def change_kind(
         # A child who sees a parent's receipt only through the switch must not make it an ordinary file: it would
         # stay visible to them after the switch goes off, and be served from outside
         _check_receipt_alterable(viewer, attachment)
+    _check_photo(kind, attachment.has_thumbnail)
     attachment.kind = kind
     if kind != models.AttachmentKind.PHOTO and thing.cover_id == attachment.id:
         # The cover is always one of the thing's photos (things._check_cover)

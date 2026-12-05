@@ -110,6 +110,33 @@ def test_child_cant_set_price_public(client):
     _refused(_patch(client, c, thing, price_public=True), 403, "parents_only")
 
 
+def test_child_adds_a_thing_with_the_pages_payload(client):
+    """Exactly what the page's form sends for a child (thingForm.toNew): the switch as it is, off, is no change."""
+    c = add_person("Kim")
+    kim_id = _id(client, c)
+    payload = {
+        "name": "Trottinett",
+        "manufacturer": None,
+        "model": None,
+        "shop": None,
+        "location": "Keller",
+        "notes": None,
+        "owner_id": kim_id,
+        "visibility": "ALL",
+        "purchase_date": "2026-11-20",
+        "price_cents": 12000,
+        "price_public": False,
+        "warranty_until": "2028-11-20",
+        "fields": [],
+    }
+    created = client.post("/api/things", json=payload, headers={**c, **CSRF})
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["price_cents"] == 12000 and body["price_public"] is False and body["price_entered_by"] == kim_id
+    # Sending the switch as it is on a change is no change either; turning it on stays the parents'
+    assert _patch(client, c, body, name="Mein Trottinett", price_public=False).status_code == 200
+
+
 def test_only_parents_change_the_owner(client):
     a, c = login(client), add_person("Kim")
     admin_id, kim_id = _id(client, a), _id(client, c)

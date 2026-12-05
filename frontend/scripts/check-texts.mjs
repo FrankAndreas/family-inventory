@@ -1,4 +1,4 @@
-// Visible text must come from src/locales (issue #50): reports text written directly in the components.
+// Visible text must come from src/locales: reports text written directly in the components.
 // Checks JSX text, the attributes people see or hear, string arguments of confirm/alert/setError/errorMessage,
 // and label/text/title/placeholder properties.
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ const ATTRIBUTES = new Set(['placeholder', 'aria-label', 'title', 'alt', 'label'
 const CALLS = new Set(['confirm', 'alert', 'setError', 'errorMessage', 'setMessage']);
 const PROPERTIES = new Set(['label', 'text', 'title', 'placeholder']);
 const WORD = /[A-Za-zÄÖÜäöü]{2,}/;
-// A key into src/locales ("recipes.sourceByText"), not text: e.g. as the value of a source kind named "text"
+// A key into src/locales ("visibility.ONLY_ME"), not text: e.g. a key built for t() or passed on to a component
 const KEY = /^[a-z]\w*(\.\w+)+$/;
 
 const problems = [];

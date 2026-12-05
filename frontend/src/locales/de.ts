@@ -33,7 +33,7 @@ const de = {
         searchLabel: 'Sachen suchen',
         searchPlaceholder: 'Name, Marke, Modell, Ort …',
         search: 'Suchen',
-        endingSoon: 'Garantie läuft bald ab',
+        endingSoon: 'Garantie läuft bald ab ({{count}})',
         recent: 'Zuletzt erfasst',
         nothingEndingSoon: 'Bei keiner Sache läuft die Garantie in den nächsten 60 Tagen ab.',
         nothingYet: 'Noch nichts erfasst.',
@@ -82,6 +82,7 @@ const de = {
         ALL: 'Alle',
         PARENTS: 'Eltern',
         ONLY_ME: 'Nur Besitzer',
+        onlyOwnerWarning: 'Danach siehst du diese Sache nicht mehr: Nur der Besitzer sieht sie.',
     },
     warranty: {
         none: 'Keine Garantie',
@@ -133,6 +134,8 @@ const de = {
         removeFiles: 'Anleitungen und Fotos löschen',
         hint: 'Belege bleiben erhalten. Gelöschte Dateien liegen 30 Tage im Papierkorb.',
         confirm: 'Entsorgen',
+        undo: 'Zurückholen',
+        undoHint: 'Fotos und Anleitungen, die beim Entsorgen gelöscht wurden, liegen 30 Tage im Papierkorb.',
     },
     bin: {
         title: 'Papierkorb',
@@ -160,6 +163,7 @@ const de = {
         not_from_outside: 'Das geht von ausserhalb des Heimnetzes nicht.',
         file_too_large: 'Die Datei ist zu gross (höchstens 25 MB).',
         file_unreadable: 'Die Datei konnte nicht gelesen werden.',
+        photo_not_an_image: 'Als Foto geht nur ein Bild, zum Beispiel ein JPEG.',
         no_access: 'Du hast keinen Zugang zum Inventar. Ein Elternteil kann ihn im Familien-Hub geben.',
         hub_unavailable: 'Der Familien-Hub ist gerade nicht erreichbar. Versuche es gleich nochmals.',
         csrf: 'Diese Änderung kam nicht vom Inventar selbst. Lade die Seite neu.',

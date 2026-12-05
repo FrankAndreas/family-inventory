@@ -3,8 +3,9 @@ one thing at hand) and once in SQL (visible_things, for lists): search, attachme
 the two must say the same.
 
 - ALL: everyone; PARENTS: the parents and the owner; ONLY_ME: the owner only (a child may hide from the parents).
-- The price: parents, whoever entered it, or everyone who sees the thing when the switch `price_public` is on;
-  never from outside (through the Cloudflare tunnel), whatever the switch says.
+- The price: parents, whoever entered it (or added the thing, while nobody entered one), or everyone who sees the
+  thing when the switch `price_public` is on; never from outside (through the Cloudflare tunnel), whatever the
+  switch says.
 - Attachments: whoever sees the thing sees its photos, manuals and others; the receipts (RECEIPT, WARRANTY) follow
   the price's rule, except that they go to whoever uploaded them (not whoever entered the price).
 - Things and attachments in the bin are seen only through the bin (bin.py)."""
@@ -34,11 +35,12 @@ def can_change(viewer: Viewer, thing: Thing) -> bool:
 
 
 def sees_price(viewer: Viewer, thing: Thing) -> bool:
-    return (
-        not viewer.outside
-        and can_see(viewer, thing)
-        and (viewer.is_parent or thing.price_public or thing.price_entered_by == viewer.id)
+    """Also whoever added the thing while nobody else entered its price: a child can add the price of their own
+    thing later, and clearing it doesn't lock them out; a parent's price (a gift) stays hidden."""
+    own_price = thing.price_entered_by == viewer.id or (
+        thing.created_by == viewer.id and thing.price_entered_by is None
     )
+    return not viewer.outside and can_see(viewer, thing) and (viewer.is_parent or thing.price_public or own_price)
 
 
 def sees_receipt(viewer: Viewer, thing: Thing, attachment: Attachment) -> bool:

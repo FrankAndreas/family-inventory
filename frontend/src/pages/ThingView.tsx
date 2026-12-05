@@ -8,7 +8,7 @@ import DisposeDialog from '../components/DisposeDialog';
 import Notes from '../components/Notes';
 import WarrantyBadge from '../components/WarrantyBadge';
 import { formatDate, formatPrice } from '../format';
-import { attachmentPath, deleteThing, downloadAttachment, fetchThing, thumbnailPath } from '../things';
+import { attachmentPath, deleteThing, downloadAttachment, fetchThing, thumbnailPath, updateThing } from '../things';
 import type { Attachment, AttachmentKind, Thing } from '../types';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
 
@@ -109,6 +109,15 @@ function ThingBody({ id }: { id: string }) {
             setActionError(errorMessage(e));
         }
     };
+    // Back in the household; files deleted at disposal stay in the bin (said under the button)
+    const bringBack = async () => {
+        setActionError(null);
+        try {
+            setThing(await updateThing(thing.id, { disposed_on: null }));
+        } catch (e) {
+            setActionError(errorMessage(e));
+        }
+    };
     const byKind = (kind: AttachmentKind) => thing.attachments.filter((a) => a.kind === kind);
 
     return (
@@ -133,12 +142,15 @@ function ThingBody({ id }: { id: string }) {
             {canChange && (
                 <div className="flex flex-wrap gap-2">
                     <Link to={`/sachen/${thing.id}/bearbeiten`} className={BUTTON}>{t('common.edit')}</Link>
-                    {!thing.disposed_on && (
+                    {thing.disposed_on ? (
+                        <button type="button" onClick={() => void bringBack()} className={BUTTON_SECONDARY}>{t('dispose.undo')}</button>
+                    ) : (
                         <button type="button" onClick={() => setDisposing(true)} className={BUTTON_SECONDARY}>{t('dispose.button')}</button>
                     )}
                     <button type="button" onClick={() => void remove()} className={BUTTON_DANGER}>{t('common.delete')}</button>
                 </div>
             )}
+            {canChange && thing.disposed_on && <p className="text-sm text-muted">{t('dispose.undoHint')}</p>}
             {actionError && <p className={ERROR} role="alert">{actionError}</p>}
             {disposing && (
                 <DisposeDialog

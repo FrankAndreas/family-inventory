@@ -66,10 +66,22 @@ describe('toPatch', () => {
 describe('toNew', () => {
     it('leaves the price out when the person may not enter one', () => {
         const form = { ...fromThing(thing), price: '10', price_public: true };
-        const made = toNew(form, false);
+        const made = toNew(form, false, true);
         expect(made).not.toHaveProperty('price_cents');
         expect(made).not.toHaveProperty('price_public');
-        expect(toNew(form, true).price_cents).toBe(1000);
+        expect(toNew(form, true, true).price_cents).toBe(1000);
+    });
+    it('sends a child\'s price but never the switch', () => {
+        const form = { ...fromThing(thing), owner_id: 7, price: '25', price_public: false };
+        const made = toNew(form, true, false);
+        expect(made.price_cents).toBe(2500);
+        expect(made).not.toHaveProperty('price_public');
+        expect(toNew({ ...form, price_public: true }, true, false)).not.toHaveProperty('price_public');
+    });
+    it('sends the switch only when a parent turns it on', () => {
+        const form = { ...fromThing(thing), price: '25' };
+        expect(toNew({ ...form, price_public: false }, true, true)).not.toHaveProperty('price_public');
+        expect(toNew({ ...form, price_public: true }, true, true).price_public).toBe(true);
     });
 });
 

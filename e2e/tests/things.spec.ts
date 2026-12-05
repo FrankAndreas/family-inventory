@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PDF, PNG, login, newPerson, uniqueName } from './helpers';
+import { PDF, PNG, addFile, call, createThing, login, newPerson, uniqueName } from './helpers';
 
 // A parent adds a coffee machine with everything, finds it, disposes of it and brings the manual back
 test('add, find, dispose and restore a manual', async ({ page, request }) => {
@@ -58,5 +58,49 @@ test('add, find, dispose and restore a manual', async ({ page, request }) => {
     await page.getByRole('link', { name: new RegExp(name) }).click();
     await expect(page.getByRole('button', { name: `Download ${manual.name}` })).toBeVisible();
     await expect(page.getByRole('button', { name: `Download ${photo.name.replace(/\.png$/, '.jpg')}` })).toHaveCount(0);
+
+    // Disposed of by mistake: brought back, it is on the start page again
+    await expect(page.getByText('Photos and manuals deleted on disposal stay 30 days in the bin.')).toBeVisible();
+    await page.getByRole('button', { name: 'Bring back' }).click();
+    await expect(page.getByText(/Disposed of on/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Dispose' })).toBeVisible();
+    await page.getByRole('link', { name: 'Home' }).first().click();
+    const recent = page.getByRole('region', { name: 'Recently added' });
+    await expect(recent.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+// Changing the cover photo's kind on the edit page, then saving: the cover is gone, the save works
+test('a cover photo that becomes another kind can be saved', async ({ page, request }) => {
+    const parent = await newPerson(request);
+    const thing = await createThing(request, parent, { name: uniqueName('Lampe ') });
+    const photo = await addFile(request, parent, thing.id, 'PHOTO', { ...PNG, name: `${uniqueName('foto')}.png` });
+    await call(request, parent, 'PATCH', `/things/${thing.id}`, { cover_id: photo.id });
+
+    const errors = await login(page, parent.name);
+    await page.goto(`/sachen/${thing.id}/bearbeiten`);
+    await expect(page.getByText('Cover photo', { exact: true })).toBeVisible();
+    await page.getByLabel('Kind').first().selectOption('OTHER');
+    await expect(page.getByText('Cover photo', { exact: true })).toHaveCount(0);
+    await page.getByLabel('Place').fill('Wohnzimmer');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: thing.name, level: 1 })).toBeVisible();
+    await expect(page.getByText('Wohnzimmer')).toBeVisible();
+    expect((await call(request, parent, 'GET', `/things/${thing.id}`)).cover_id).toBeNull();
+    expect(errors).toEqual([]);
+});
+
+// A PDF picked while the kind says "Photos" goes in as a manual
+test('a PDF is added as a manual, not a photo', async ({ page, request }) => {
+    const parent = await newPerson(request);
+    const thing = await createThing(request, parent, { name: uniqueName('Drucker ') });
+    const errors = await login(page, parent.name);
+    await page.goto(`/sachen/${thing.id}/bearbeiten`);
+    const manual = { ...PDF, name: `${uniqueName('anleitung')}.pdf` };
+    await expect(page.getByLabel('Kind')).toHaveValue('PHOTO');
+    await page.getByLabel('Choose a file').setInputFiles(manual);
+    await expect(page.getByText(manual.name)).toBeVisible();
+    const kinds = (await call(request, parent, 'GET', `/things/${thing.id}`)).attachments.map((a: { kind: string }) => a.kind);
+    expect(kinds).toEqual(['MANUAL']);
     expect(errors).toEqual([]);
 });

@@ -94,6 +94,8 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
             return { ...f, purchase_date: day, warranty_until: follows ? defaultWarranty(day) : f.warranty_until };
         });
 
+    // "Owner only" on someone else's thing: after saving, its page is no longer the editor's to see
+    const goesOutOfSight = form.visibility === 'ONLY_ME' && form.owner_id !== me.id;
     const save = async (e: FormEvent) => {
         e.preventDefault();
         if (priceInvalid) return;
@@ -103,10 +105,10 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
             if (original) {
                 const patch = toPatch(original, form);
                 if (Object.keys(patch).length) await updateThing(original.id, patch);
-                navigate(`/sachen/${original.id}`);
+                navigate(goesOutOfSight ? '/sachen' : `/sachen/${original.id}`);
                 return;
             }
-            const made = await createThing(toNew(form, showPrice));
+            const made = await createThing(toNew(form, showPrice, isParent));
             let failed = 0;
             let lastError = '';
             for (const { file, kind } of pending) {
@@ -117,7 +119,9 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
                     lastError = errorMessage(err);
                 }
             }
-            if (failed) {
+            if (goesOutOfSight) {
+                navigate('/sachen');
+            } else if (failed) {
                 // The thing exists now: go on to its edit page, where the files can be added again
                 navigate(`/sachen/${made.id}/bearbeiten`, {
                     replace: true,
@@ -204,7 +208,7 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
                         <p className="p-2">{me.name}</p>
                     </div>
                 )}
-                <VisibilityPicker owner={form.owner_id} value={form.visibility} onChange={(v) => set('visibility', v)} />
+                <VisibilityPicker owner={form.owner_id} viewer={me.id} value={form.visibility} onChange={(v) => set('visibility', v)} />
                 <label className="block text-sm">
                     <span className="text-muted">{t('thing.purchaseDate')}</span>
                     <input type="date" value={form.purchase_date} onChange={(e) => setPurchase(e.target.value)} className={INPUT} />
@@ -267,7 +271,13 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
                                 <select
                                     value={file.kind}
                                     aria-label={t('attach.kind')}
-                                    onChange={(e) => void act(() => changeAttachmentKind(file.id, e.target.value as AttachmentKind))}
+                                    onChange={(e) =>
+                                        void act(
+                                            () => changeAttachmentKind(file.id, e.target.value as AttachmentKind),
+                                            // A cover that is no longer a photo stops being the cover (backend)
+                                            (fresh) => setForm((f) => (f.cover_id === file.id ? { ...f, cover_id: fresh.cover_id } : f)),
+                                        )
+                                    }
                                     className={FIELD}
                                 >
                                     {kinds.concat(kinds.includes(file.kind) ? [] : [file.kind]).map((k) => (

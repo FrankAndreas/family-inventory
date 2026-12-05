@@ -100,9 +100,9 @@ def _resolve(request: Request, db: Session) -> tuple[models.User, bool]:
             hub_people.refresh(db, login, force=True)
             db.refresh(user)
         elif user is not None and user.theme != person.theme and _forced_for.get(forced_key) != person.theme:
-            # The look picked in the hub a moment ago . The kept login can also be
-            # older than the people: during an outage the person kept here still answers. Once per person and login
-            # theme: when the login is the older one, another refresh can't settle it 
+            # The look (theme) picked in the hub a moment ago: the people kept here don't have it yet. The kept login
+            # can also be older than the people: during an outage the person kept here still answers. Once per person
+            # and login theme: when the login is the older one, another refresh can't settle it
             ran = True
             try:
                 ran = hub_people.refresh(db, login, force=True)

@@ -7,6 +7,8 @@ import { BUTTON_SECONDARY, ERROR, FIELD } from '../ui';
 // image/*: on a phone the browser offers the camera as well as the gallery (capture is not forced)
 const ACCEPT = 'image/*,application/pdf';
 
+const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
 // Choose a kind and a file; onAdd takes it (uploads it, or keeps it until the new thing is saved). `kinds` leaves out
 // receipts and warranty cards from outside
 export default function AttachmentUpload({
@@ -27,7 +29,11 @@ export default function AttachmentUpload({
         setBusy(true);
         setError(null);
         try {
-            for (const file of Array.from(files)) await onAdd(file, kind);
+            // A PDF is never a photo (the backend refuses it): left on "Photos", it goes in as a manual
+            for (const file of Array.from(files)) {
+                const fileKind = kind === 'PHOTO' && isPdf(file) && kinds.includes('MANUAL') ? 'MANUAL' : kind;
+                await onAdd(file, fileKind);
+            }
         } catch (e) {
             setError(errorMessage(e));
         } finally {

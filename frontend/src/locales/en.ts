@@ -35,7 +35,7 @@ const en: typeof de = {
         searchLabel: 'Search things',
         searchPlaceholder: 'Name, brand, model, place …',
         search: 'Search',
-        endingSoon: 'Warranty ending soon',
+        endingSoon: 'Warranty ending soon ({{count}})',
         recent: 'Recently added',
         nothingEndingSoon: 'No warranty ends in the next 60 days.',
         nothingYet: 'Nothing added yet.',
@@ -84,6 +84,7 @@ const en: typeof de = {
         ALL: 'Everyone',
         PARENTS: 'Parents',
         ONLY_ME: 'Owner only',
+        onlyOwnerWarning: 'You will no longer see this thing afterwards: only its owner does.',
     },
     warranty: {
         none: 'No warranty',
@@ -135,6 +136,8 @@ const en: typeof de = {
         removeFiles: 'Delete manuals and photos',
         hint: 'Receipts are kept. Deleted files stay 30 days in the bin.',
         confirm: 'Dispose',
+        undo: 'Bring back',
+        undoHint: 'Photos and manuals deleted on disposal stay 30 days in the bin.',
     },
     bin: {
         title: 'Bin',
@@ -162,6 +165,7 @@ const en: typeof de = {
         not_from_outside: 'This does not work from outside the home network.',
         file_too_large: 'The file is too large (25 MB at most).',
         file_unreadable: 'The file could not be read.',
+        photo_not_an_image: 'Only a picture, such as a JPEG, can be a photo.',
         no_access: 'You have no access to the inventory. A parent can give it in the family hub.',
         hub_unavailable: 'The family hub cannot be reached right now. Try again in a moment.',
         csrf: 'This change did not come from the inventory itself. Reload the page.',

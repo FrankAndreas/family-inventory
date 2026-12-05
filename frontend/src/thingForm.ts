@@ -103,14 +103,14 @@ export function toPatch(original: Thing, form: ThingForm): ThingPatch {
     return patch;
 }
 
-// A new thing; without the right to a price (from outside) no price keys at all
-export function toNew(form: ThingForm, withPrice: boolean): ThingNew {
-    const made: ThingNew = {
+// A new thing; without the right to a price (from outside) no price keys at all. The switch is the parents' and
+// off by default: it is sent only by a parent turning it on (a child sending it at all was once refused)
+export function toNew(form: ThingForm, withPrice: boolean, isParent: boolean): ThingNew {
+    const made: Omit<ThingNew, 'price_public'> & { price_public?: boolean } = {
         name: form.name.trim(),
         owner_id: form.owner_id,
         visibility: form.visibility,
         fields: filled(form.fields),
-        price_public: false,
     };
     for (const key of TEXTS) {
         const value = orNull(form[key]);
@@ -120,11 +120,9 @@ export function toNew(form: ThingForm, withPrice: boolean): ThingNew {
     if (withPrice) {
         const price = parsePrice(form.price);
         if (price != null) made.price_cents = price;
-        made.price_public = form.price_public;
-    } else {
-        delete (made as Partial<ThingNew>).price_public;
+        if (isParent && form.price_public) made.price_public = true;
     }
-    return made;
+    return made as ThingNew;
 }
 
 // Purchase date + 24 months; a day that doesn't exist then (29 February) becomes the month's last day
