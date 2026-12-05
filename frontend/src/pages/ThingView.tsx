@@ -1,14 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '../api';
+import { useAuth } from '../AuthContext';
 import AuthImage from '../components/AuthImage';
+import DisposeDialog from '../components/DisposeDialog';
 import Notes from '../components/Notes';
 import WarrantyBadge from '../components/WarrantyBadge';
 import { formatDate, formatPrice } from '../format';
-import { attachmentPath, downloadAttachment, fetchThing, thumbnailPath } from '../things';
+import { attachmentPath, deleteThing, downloadAttachment, fetchThing, thumbnailPath } from '../things';
 import type { Attachment, AttachmentKind, Thing } from '../types';
-import { CARD, ERROR, PAGE } from '../ui';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
 
 const KINDS: AttachmentKind[] = ['PHOTO', 'MANUAL', 'RECEIPT', 'WARRANTY', 'OTHER'];
 
@@ -63,6 +65,10 @@ function ThingBody({ id }: { id: string }) {
     const { t } = useTranslation();
     const [thing, setThing] = useState<Thing | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [disposing, setDisposing] = useState(false);
+    const { user } = useAuth();
+    const navigate = useNavigate();
 
     useEffect(() => {
         let current = true;
@@ -87,6 +93,18 @@ function ThingBody({ id }: { id: string }) {
 
     const owner = thing.owner_removed ? t('common.removed') : (thing.owner_name ?? t('common.household'));
     const what = [thing.manufacturer, thing.model].filter(Boolean).join(' ');
+    // Parents change everything they see; a child their own things (the backend decides again)
+    const canChange = user?.role === 'PARENT' || (user != null && thing.owner_id === user.id);
+    const remove = async () => {
+        if (!confirm(t('thing.confirmDelete'))) return;
+        setActionError(null);
+        try {
+            await deleteThing(thing.id);
+            navigate('/sachen');
+        } catch (e) {
+            setActionError(errorMessage(e));
+        }
+    };
     const byKind = (kind: AttachmentKind) => thing.attachments.filter((a) => a.kind === kind);
 
     return (
@@ -108,6 +126,27 @@ function ThingBody({ id }: { id: string }) {
                     <WarrantyBadge until={thing.warranty_until} withDays />
                 )}
             </header>
+            {canChange && (
+                <div className="flex flex-wrap gap-2">
+                    <Link to={`/sachen/${thing.id}/bearbeiten`} className={BUTTON}>{t('common.edit')}</Link>
+                    {!thing.disposed_on && (
+                        <button type="button" onClick={() => setDisposing(true)} className={BUTTON_SECONDARY}>{t('dispose.button')}</button>
+                    )}
+                    <button type="button" onClick={() => void remove()} className={BUTTON_DANGER}>{t('common.delete')}</button>
+                </div>
+            )}
+            {actionError && <p className={ERROR} role="alert">{actionError}</p>}
+            {disposing && (
+                <DisposeDialog
+                    thing={thing}
+                    onClose={() => setDisposing(false)}
+                    onDone={() => {
+                        setDisposing(false);
+                        // Photos and manuals may have gone to the bin: read the thing again
+                        fetchThing(id).then(setThing).catch((e) => setActionError(errorMessage(e)));
+                    }}
+                />
+            )}
             <div className={CARD}>
                 <dl>
                     <Fact label={t('thing.owner')}>{owner}</Fact>

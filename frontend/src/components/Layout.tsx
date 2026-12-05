@@ -6,12 +6,14 @@ import { useAuth } from '../AuthContext';
 const NAV = [
     { to: '/', key: 'nav.home', icon: '🏠', end: true },
     { to: '/sachen', key: 'nav.things', icon: '📦', end: false },
+    { to: '/papierkorb', key: 'nav.bin', icon: '🗑️', end: false },
 ] as const;
 
 // The browser tab's (and a screen reader's) name of each part of the app, by the start of its address
 const TITLES = [
     ['/sachen', 'nav.things'],
     ['/neu', 'nav.new'],
+    ['/papierkorb', 'nav.bin'],
 ] as const;
 
 const topLink = ({ isActive }: { isActive: boolean }) =>

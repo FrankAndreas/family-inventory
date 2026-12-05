@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './components/Layout';
+import Bin from './pages/Bin';
 import Home from './pages/Home';
 import NoAccess from './pages/NoAccess';
-import Soon from './pages/Soon';
+import ThingEdit from './pages/ThingEdit';
 import ThingView from './pages/ThingView';
 import Things from './pages/Things';
 
@@ -34,7 +35,9 @@ export default function App() {
                         <Route index element={<Home />} />
                         <Route path="sachen" element={<Things />} />
                         <Route path="sachen/:id" element={<ThingView />} />
-                        <Route path="neu" element={<Soon />} />
+                        <Route path="sachen/:id/bearbeiten" element={<ThingEdit />} />
+                        <Route path="neu" element={<ThingEdit />} />
+                        <Route path="papierkorb" element={<Bin />} />
                     </Route>
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

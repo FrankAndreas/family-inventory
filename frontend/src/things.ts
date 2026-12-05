@@ -1,5 +1,7 @@
 import api, { fetchBlob } from './api';
-import type { Home, Thing, ThingSummary } from './types';
+import type { Schemas } from './apiTypes';
+import type { ThingNew, ThingPatch } from './thingForm';
+import type { Attachment, AttachmentKind, Home, Thing, ThingSummary } from './types';
 
 export type DisposedFilter = 'false' | 'true' | 'all';
 
@@ -35,5 +37,27 @@ export async function downloadAttachment(id: string, filename: string): Promise<
     link.href = url;
     link.download = filename;
     link.click();
-    URL.revokeObjectURL(url);
+    // The browser starts the download after the click; revoked at once it could lose the file
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+export const createThing = async (thing: ThingNew) => (await api.post<Thing>('/api/things', thing)).data;
+export const updateThing = async (id: string, patch: ThingPatch) => (await api.patch<Thing>(`/api/things/${id}`, patch)).data;
+export const disposeThing = async (id: string, disposedOn: string, removeManualsAndPhotos: boolean) =>
+    (await api.post<Thing>(`/api/things/${id}/dispose`, { disposed_on: disposedOn, remove_manuals_and_photos: removeManualsAndPhotos })).data;
+export const deleteThing = async (id: string) => void (await api.delete(`/api/things/${id}`));
+
+export async function uploadAttachment(thingId: string, file: File, kind: AttachmentKind) {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('kind', kind);
+    return (await api.post<Attachment>(`/api/things/${thingId}/attachments`, body)).data;
+}
+export const changeAttachmentKind = async (id: string, kind: AttachmentKind) =>
+    (await api.patch<Attachment>(`/api/attachments/${id}`, { kind })).data;
+export const deleteAttachment = async (id: string) => void (await api.delete(`/api/attachments/${id}`));
+
+export type Bin = Schemas['BinOut'];
+export const fetchBin = async () => (await api.get<Bin>('/api/bin')).data;
+export const restoreThing = async (id: string) => (await api.post<Thing>(`/api/bin/things/${id}/restore`)).data;
+export const restoreAttachment = async (id: string) => (await api.post<Attachment>(`/api/bin/attachments/${id}/restore`)).data;
