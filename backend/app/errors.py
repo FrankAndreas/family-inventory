@@ -15,6 +15,10 @@ class NotFound(Refused):
     status = 404
 
 
+class Forbidden(Refused):
+    status = 403
+
+
 def detail(code: str, **params) -> str | dict:
     """The answer's `detail`: the code alone, or with the values the text needs as extra fields."""
     return {"code": code, **params} if params else code

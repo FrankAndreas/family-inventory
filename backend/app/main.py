@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
-from . import config, database, database_setup, hub, users_api
+from . import config, database, database_setup, hub, things_api, users_api
 from .errors import Refused, detail
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -48,6 +48,7 @@ async def refused(_request: Request, exc: Refused) -> JSONResponse:
 
 
 app.include_router(users_api.router, prefix="/api")
+app.include_router(things_api.router, prefix="/api")
 
 # Only the browser tests need this (their frontend runs on a port of its own); in Docker, nginx serves both
 if config.env("CORS_ORIGINS"):

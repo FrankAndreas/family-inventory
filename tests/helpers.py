@@ -32,3 +32,10 @@ def remove_from_hub(name: str) -> None:
 def outside(name=ADMIN, **extra) -> dict:
     """A request through the Cloudflare tunnel, logged in with Cloudflare Access's token."""
     return {**OUTSIDE, "Cf-Access-Jwt-Assertion": fake_hub.cloudflare_token(name), **extra}
+
+
+def create_thing(client, headers, **fields) -> dict:
+    """A thing added through the API by the person behind `headers`: its JSON as the app answers it."""
+    response = client.post("/api/things", json=fields, headers={**headers, **CSRF})
+    assert response.status_code == 201, response.text
+    return response.json()

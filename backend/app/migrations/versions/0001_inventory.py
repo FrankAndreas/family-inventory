@@ -1,4 +1,4 @@
-"""The inventory's people (they come from the family hub)
+"""The inventory's people (they come from the family hub) and their things
 
 Revision ID: 0001
 Revises:
@@ -30,7 +30,51 @@ def upgrade() -> None:
         sa.UniqueConstraint("name_key", name="uq_users_name_key"),
         sqlite_autoincrement=True,
     )
+    op.create_table(
+        "things",
+        sa.Column("id", sa.String(36), primary_key=True),
+        sa.Column("name", sa.String(200), nullable=False),
+        sa.Column("manufacturer", sa.String(200)),
+        sa.Column("model", sa.String(200)),
+        sa.Column("shop", sa.String(200)),
+        sa.Column("location", sa.String(200)),
+        sa.Column("notes", sa.Text),
+        sa.Column("owner_id", sa.Integer, sa.ForeignKey("users.id", name="fk_things_owner_id_users")),
+        sa.Column("visibility", sa.Enum("ALL", "PARENTS", "ONLY_ME", name="visibility"), nullable=False),
+        sa.Column("purchase_date", sa.Date),
+        sa.Column("price_cents", sa.Integer),
+        sa.Column(
+            "price_entered_by", sa.Integer, sa.ForeignKey("users.id", name="fk_things_price_entered_by_users")
+        ),
+        sa.Column("price_public", sa.Boolean, nullable=False, server_default=sa.false()),
+        sa.Column("warranty_until", sa.Date),
+        sa.Column("disposed_on", sa.Date),
+        sa.Column("cover_id", sa.String(36)),
+        sa.Column(
+            "created_by", sa.Integer, sa.ForeignKey("users.id", name="fk_things_created_by_users"), nullable=False
+        ),
+        sa.Column("created_at", sa.DateTime, nullable=False),
+        sa.Column("updated_at", sa.DateTime, nullable=False),
+        sa.Column("deleted_at", sa.DateTime),
+    )
+    op.create_table(
+        "thing_fields",
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column(
+            "thing_id",
+            sa.String(36),
+            sa.ForeignKey("things.id", ondelete="CASCADE", name="fk_thing_fields_thing_id_things"),
+            nullable=False,
+        ),
+        sa.Column("position", sa.Integer, nullable=False),
+        sa.Column("label", sa.String(60), nullable=False),
+        sa.Column("value", sa.String(500), nullable=False),
+    )
+    op.create_index("ix_thing_fields_thing_id", "thing_fields", ["thing_id"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_thing_fields_thing_id", "thing_fields")
+    op.drop_table("thing_fields")
+    op.drop_table("things")
     op.drop_table("users")

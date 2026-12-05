@@ -1,7 +1,8 @@
 """The inventory's people come from the family hub, as in the meal planner.
 
 Everyone the hub lets use the inventory gets a row here, linked by `hub_id`; name, role, language and theme follow the
-hub. A row the hub no longer lists is hidden (`is_active` False) with what they own, until the person comes back."""
+hub. A row the hub no longer lists is hidden (`is_active` False), until the person comes back; what they own stays,
+their Only me things become Parents."""
 
 import threading
 import time
@@ -105,7 +106,14 @@ def _apply(db: Session, people: list[hub.HubPerson]) -> None:
         row.language = person.language if person.language in ("de", "en") else None
         row.theme = person.theme
         row.is_active = True
+    removed = [row.id for row in rows if row.id not in listed and row.is_active]
     for row in rows:
         if row.id not in listed:
             row.is_active = False
+    if removed:
+        # Nothing stays invisible for ever (spec): a removed person's Only me things go to the parents. One-way: back
+        # in the hub, the person finds them as Parents
+        db.query(models.Thing).filter(
+            models.Thing.owner_id.in_(removed), models.Thing.visibility == models.Visibility.ONLY_ME
+        ).update({models.Thing.visibility: models.Visibility.PARENTS}, synchronize_session=False)
     db.commit()

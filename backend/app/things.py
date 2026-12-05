@@ -1,0 +1,99 @@
+"""Adding and changing things, and who may (spec "Who may change what"). Who sees what is visibility.py's; the
+rules here only say no (errors.Refused), the routes in things_api.py stay thin."""
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from . import models, schemas
+from .auth import Viewer
+from .errors import Forbidden, NotFound, Refused
+from .timeutil import utcnow
+from .visibility import can_change, can_see, sees_price
+
+PRICE_KEYS = ("price_cents", "price_public")
+
+
+def get_visible(db: Session, viewer: Viewer, thing_id: str) -> models.Thing:
+    """The thing, if the viewer may see it. A hidden thing is "not found" like an absent one, never "forbidden": that
+    would confirm it exists."""
+    thing = db.get(models.Thing, thing_id)
+    if thing is None or not can_see(viewer, thing):
+        raise NotFound("thing_not_found")
+    return thing
+
+
+def _check_price(viewer: Viewer, changes: dict[str, Any], sees: bool) -> None:
+    """From outside never a price (spec); the switch is the parents'; and who doesn't see the price can't overwrite
+    it, so a partial change by a child on a gift leaves price and who entered it as they were."""
+    sent = [key for key in PRICE_KEYS if key in changes]
+    if not sent:
+        return
+    if viewer.outside:
+        raise Forbidden("not_from_outside")
+    if "price_public" in sent and not viewer.is_parent:
+        raise Forbidden("parents_only")
+    if not sees:
+        raise Forbidden("parents_only")
+
+
+def _check_new_owner(db: Session, owner_id: int | None) -> None:
+    """A thing goes to someone the hub lists (a removed person keeps what they own, but gets nothing new)."""
+    owner = db.get(models.User, owner_id) if owner_id is not None else None
+    if owner_id is not None and (owner is None or not owner.is_active):
+        raise Refused("owner_not_found")
+
+
+def _check_private(owner_id: int | None, visibility: models.Visibility) -> None:
+    if owner_id is None and visibility == models.Visibility.ONLY_ME:
+        # Nobody would be left to see a Household thing that is only the owner's
+        raise Refused("household_not_private")
+
+
+def _apply(thing: models.Thing, viewer: Viewer, changes: dict[str, Any]) -> None:
+    fields = changes.pop("fields", None)
+    if "price_cents" in changes:
+        # Whoever entered the price always sees it (spec)
+        thing.price_entered_by = viewer.id if changes["price_cents"] is not None else None
+    for key, value in changes.items():
+        setattr(thing, key, value)
+    if fields is not None:
+        thing.fields = [
+            models.ThingField(position=i, label=field["label"], value=field["value"]) for i, field in enumerate(fields)
+        ]
+
+
+def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
+    changes = data.model_dump(exclude_unset=True)
+    if not viewer.is_parent and data.owner_id != viewer.id:
+        # A child adds only their own things (also Household is the parents')
+        raise Forbidden("own_things_only")
+    # The one who adds the thing may enter its price, a child on their own thing too
+    _check_price(viewer, changes, sees=True)
+    _check_new_owner(db, data.owner_id)
+    _check_private(data.owner_id, data.visibility)
+    thing = models.Thing(created_by=viewer.id, visibility=data.visibility)
+    _apply(thing, viewer, changes)
+    db.add(thing)
+    db.commit()
+    db.refresh(thing)
+    return thing
+
+
+def update(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.ThingPatch) -> models.Thing:
+    """Changes only what was sent. Whether the viewer sees the price is judged on the thing before the change."""
+    if not can_change(viewer, thing):
+        raise Forbidden("parents_only")
+    changes = data.model_dump(exclude_unset=True)
+    _check_price(viewer, changes, sees=sees_price(viewer, thing))
+    if "owner_id" in changes and changes["owner_id"] != thing.owner_id:
+        if not viewer.is_parent:
+            raise Forbidden("parents_only")
+        _check_new_owner(db, changes["owner_id"])
+    _check_private(changes.get("owner_id", thing.owner_id), changes.get("visibility", thing.visibility))
+    _apply(thing, viewer, changes)
+    # Also when only the custom fields changed (other rows: the ORM wouldn't touch this one's onupdate)
+    thing.updated_at = utcnow()
+    db.commit()
+    db.refresh(thing)
+    return thing

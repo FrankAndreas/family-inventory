@@ -1,6 +1,8 @@
 import enum
+import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Integer, String
+from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import relationship
 
 from .database import Base
 from .timeutil import utcnow
@@ -34,3 +36,65 @@ class User(Base):
     @property
     def is_parent(self) -> bool:
         return self.role == UserRole.PARENT
+
+
+class Visibility(str, enum.Enum):
+    """Who sees a thing (spec "Who sees what"); the rules are in visibility.py."""
+
+    ALL = "ALL"
+    # Parents, and the owner (a child owner too)
+    PARENTS = "PARENTS"
+    # The owner only; a Household thing can't be ONLY_ME
+    ONLY_ME = "ONLY_ME"
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+class Thing(Base):
+    __tablename__ = "things"
+
+    # A uuid, not a counter: a thing's URL doesn't tell how many there are or let anyone count through hidden ones
+    id = Column(String(36), primary_key=True, default=_new_id)
+    name = Column(String(200), nullable=False)
+    manufacturer = Column(String(200))
+    model = Column(String(200))
+    shop = Column(String(200))
+    location = Column(String(200))
+    notes = Column(Text)
+    # None: the Household
+    owner_id = Column(Integer, ForeignKey("users.id"))
+    visibility = Column(Enum(Visibility), default=Visibility.ALL, nullable=False)
+    purchase_date = Column(Date)
+    price_cents = Column(Integer)
+    # Who entered the price: they always see it (spec), whatever the switch says
+    price_entered_by = Column(Integer, ForeignKey("users.id"))
+    # "Price and receipts visible to all": only parents flip it; never from outside
+    price_public = Column(Boolean, default=False, nullable=False)
+    warranty_until = Column(Date)
+    disposed_on = Column(Date)
+    # The attachment shown as the thing's picture (Task 4)
+    cover_id = Column(String(36))
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    # Set: in the bin (30 days)
+    deleted_at = Column(DateTime)
+
+    owner = relationship(User, foreign_keys=[owner_id])
+    fields = relationship(
+        "ThingField", order_by="ThingField.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ThingField(Base):
+    """A custom field ("Seriennummer": "SN-0042"), so new kinds of details need no new column."""
+
+    __tablename__ = "thing_fields"
+
+    id = Column(Integer, primary_key=True)
+    thing_id = Column(String(36), ForeignKey("things.id", ondelete="CASCADE"), nullable=False, index=True)
+    position = Column(Integer, nullable=False)
+    label = Column(String(60), nullable=False)
+    value = Column(String(500), nullable=False)
