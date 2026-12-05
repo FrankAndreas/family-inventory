@@ -44,10 +44,17 @@ def _check_new_owner(db: Session, owner_id: int | None) -> None:
         raise Refused("owner_not_found")
 
 
-def _check_private(owner_id: int | None, visibility: models.Visibility) -> None:
-    if owner_id is None and visibility == models.Visibility.ONLY_ME:
+def _check_private(db: Session, owner_id: int | None, visibility: models.Visibility) -> None:
+    if visibility != models.Visibility.ONLY_ME:
+        return
+    if owner_id is None:
         # Nobody would be left to see a Household thing that is only the owner's
         raise Refused("household_not_private")
+    owner = db.get(models.User, owner_id)
+    if owner is not None and not owner.is_active:
+        # A removed person's Only me things became Parents so nothing stays invisible for ever (hub_people); setting
+        # one back would hide it from everyone until the person returns
+        raise Refused("owner_removed")
 
 
 def _apply(thing: models.Thing, viewer: Viewer, changes: dict[str, Any]) -> None:
@@ -71,7 +78,7 @@ def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
     # The one who adds the thing may enter its price, a child on their own thing too
     _check_price(viewer, changes, sees=True)
     _check_new_owner(db, data.owner_id)
-    _check_private(data.owner_id, data.visibility)
+    _check_private(db, data.owner_id, data.visibility)
     thing = models.Thing(created_by=viewer.id, visibility=data.visibility)
     _apply(thing, viewer, changes)
     db.add(thing)
@@ -90,7 +97,7 @@ def update(db: Session, viewer: Viewer, thing: models.Thing, data: schemas.Thing
         if not viewer.is_parent:
             raise Forbidden("parents_only")
         _check_new_owner(db, changes["owner_id"])
-    _check_private(changes.get("owner_id", thing.owner_id), changes.get("visibility", thing.visibility))
+    _check_private(db, changes.get("owner_id", thing.owner_id), changes.get("visibility", thing.visibility))
     _apply(thing, viewer, changes)
     # Also when only the custom fields changed (other rows: the ORM wouldn't touch this one's onupdate)
     thing.updated_at = utcnow()

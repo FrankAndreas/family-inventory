@@ -155,3 +155,16 @@ def test_a_removed_person_gets_nothing_new(client):
     login(client)  # the next request sees the hub without Kim
     refused = client.post("/api/things", json={"name": "Puzzle", "owner_id": kim_id}, headers={**a, **CSRF})
     assert refused.status_code == 400 and refused.json()["detail"] == "owner_not_found"
+
+
+def test_a_removed_owners_thing_cant_be_hidden_again(client):
+    a, c = login(client), add_person("Kim")
+    kim_id = client.get("/api/me", headers=c).json()["id"]
+    thing = create_thing(client, a, name="Puzzle", owner_id=kim_id, visibility="ALL")
+    remove_from_hub("Kim")
+    refused = client.patch(f"/api/things/{thing['id']}", json={"visibility": "ONLY_ME"}, headers={**a, **CSRF})
+    assert refused.status_code == 400 and refused.json()["detail"] == "owner_removed"
+    assert client.get(f"/api/things/{thing['id']}", headers=a).json()["visibility"] == "ALL"
+    # Other changes to the removed person's thing go on
+    changed = client.patch(f"/api/things/{thing['id']}", json={"visibility": "PARENTS"}, headers={**a, **CSRF})
+    assert changed.status_code == 200 and changed.json()["visibility"] == "PARENTS"
