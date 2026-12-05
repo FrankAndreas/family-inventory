@@ -139,3 +139,38 @@ def thing_out(viewer: Viewer, thing: Thing) -> ThingOut:
         updated_at=thing.updated_at,
         fields=[FieldOut(label=f.label, value=f.value) for f in thing.fields],
     )
+
+
+class ThingSummary(BaseModel):
+    """A line in a list: no price, so a list can't leak one."""
+
+    id: str
+    name: str
+    manufacturer: str | None
+    model: str | None
+    owner_id: int | None
+    owner_name: str | None
+    visibility: Visibility
+    warranty_until: date | None
+    disposed_on: date | None
+    cover_id: str | None
+
+
+class HomeOut(BaseModel):
+    ending_soon: list[ThingSummary]
+    recent: list[ThingSummary]
+
+
+def thing_summary(thing: Thing) -> ThingSummary:
+    return ThingSummary(
+        id=thing.id,
+        name=thing.name,
+        manufacturer=thing.manufacturer,
+        model=thing.model,
+        owner_id=thing.owner_id,
+        owner_name=thing.owner.name if thing.owner else None,
+        visibility=thing.visibility,
+        warranty_until=thing.warranty_until,
+        disposed_on=thing.disposed_on,
+        cover_id=thing.cover_id,
+    )

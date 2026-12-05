@@ -1,9 +1,11 @@
-"""The things: routes only; the rules are in things.py and visibility.py, what goes out in schemas.thing_out."""
+"""The things: routes only; the rules are in things.py, visibility.py and search.py, what goes out in schemas."""
+
+from typing import Literal
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from . import auth, schemas, things
+from . import auth, schemas, search, things, timeutil, visibility
 from .database import get_db
 
 router = APIRouter(tags=["things"])
@@ -30,3 +32,42 @@ def update_thing(
 ):
     thing = things.get_visible(db, viewer, thing_id)
     return schemas.thing_out(viewer, things.update(db, viewer, thing, data))
+
+
+def _visible(db: Session, viewer: auth.Viewer) -> list:
+    # Filtering in Python: a family has hundreds of things, not millions
+    return list(db.scalars(visibility.visible_things(db, viewer)).all())
+
+
+@router.get("/things", response_model=list[schemas.ThingSummary])
+def list_things(
+    q: str = "",
+    owner: str | None = None,
+    warranty: Literal["running"] | None = None,
+    disposed: Literal["false", "true", "all"] = "false",
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    found = _visible(db, viewer)
+    if disposed != "all":
+        found = [t for t in found if (t.disposed_on is not None) == (disposed == "true")]
+    if owner == "household":
+        found = [t for t in found if t.owner_id is None]
+    elif owner is not None:
+        found = [t for t in found if str(t.owner_id) == owner]
+    if warranty:
+        today = timeutil.today()
+        found = [t for t in found if search.warranty_running(t, today)]
+    found = [t for t in found if search.matches(t, q)]
+    found.sort(key=lambda t: (search.fold(t.name), t.name))
+    return [schemas.thing_summary(t) for t in found]
+
+
+@router.get("/home", response_model=schemas.HomeOut)
+def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    found = _visible(db, viewer)
+    recent = sorted((t for t in found if t.disposed_on is None), key=lambda t: t.created_at, reverse=True)[:6]
+    return schemas.HomeOut(
+        ending_soon=[schemas.thing_summary(t) for t in search.ending_soon(found, timeutil.today())],
+        recent=[schemas.thing_summary(t) for t in recent],
+    )
