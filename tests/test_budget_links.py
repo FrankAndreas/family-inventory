@@ -1,0 +1,125 @@
+"""What a booking of the budget became, and the client that reads the budget. Invented people and things only."""
+
+import urllib.error
+
+import pytest
+from helpers import add_person, create_thing, login, outside
+
+from app import budget, models
+
+
+def _link(db, thing_id, **ids):
+    thing = db.get(models.Thing, thing_id)
+    for key, value in ids.items():
+        setattr(thing, f"budget_{key}_id", value)
+    db.commit()
+
+
+def _links(client, headers, query):
+    return client.get(f"/api/budget-links?{query}", headers=headers)
+
+
+@pytest.fixture
+def lena(client, admin_headers):
+    headers = add_person("Lena")
+    return headers, client.get("/api/me", headers=headers).json()["id"]
+
+
+def test_links_count_visible_and_hidden(client, admin_headers, lena, db):
+    _, lena_id = lena
+    a = create_thing(client, admin_headers, name="Waschmaschine", visibility="ALL")
+    b = create_thing(client, lena[0], name="Tagebuch", owner_id=lena_id, visibility="ONLY_ME")
+    _link(db, a["id"], transaction="t1")
+    _link(db, b["id"], transaction="t1")
+    body = _links(client, admin_headers, "transaction=t1").json()
+    assert body == {"visible": [{"id": a["id"], "name": "Waschmaschine"}], "hidden": 1}
+
+
+def test_asset_and_purchase_booking_are_one(client, admin_headers, db):
+    a = create_thing(client, admin_headers, name="Velo")
+    _link(db, a["id"], transaction="t1", asset="a1")
+    assert [t["id"] for t in _links(client, admin_headers, "asset=a1").json()["visible"]] == [a["id"]]
+    both = _links(client, admin_headers, "transaction=t1&asset=a1").json()
+    assert both["visible"] == [{"id": a["id"], "name": "Velo"}] and both["hidden"] == 0
+
+
+def test_binned_things_not_counted(client, admin_headers, db):
+    a = create_thing(client, admin_headers, name="Velo")
+    _link(db, a["id"], transaction="t1")
+    from helpers import CSRF
+
+    assert client.delete(f"/api/things/{a['id']}", headers={**admin_headers, **CSRF}).status_code == 204
+    assert _links(client, admin_headers, "transaction=t1").json() == {"visible": [], "hidden": 0}
+
+
+def test_disposed_things_count(client, admin_headers, db):
+    a = create_thing(client, admin_headers, name="Velo", disposed_on="2026-01-01")
+    _link(db, a["id"], transaction="t1")
+    assert len(_links(client, admin_headers, "transaction=t1").json()["visible"]) == 1
+
+
+def test_links_refused_outside(client, admin_headers):
+    response = _links(client, outside(), "transaction=t1")
+    assert response.status_code == 403 and response.json()["detail"] == "not_from_outside"
+
+
+def test_links_need_a_booking(client, admin_headers):
+    assert _links(client, admin_headers, "").status_code == 422
+
+
+def test_list_filtered_by_booking(client, admin_headers, db):
+    a = create_thing(client, admin_headers, name="Velo")
+    b = create_thing(client, admin_headers, name="Pumpe")
+    create_thing(client, admin_headers, name="Anderes")
+    _link(db, a["id"], transaction="t1")
+    _link(db, b["id"], asset="a1")
+    ids = lambda q: {t["id"] for t in client.get(f"/api/things?{q}", headers=admin_headers).json()}  # noqa: E731
+    assert ids("budget_transaction=t1") == {a["id"]}
+    assert ids("budget_asset=a1") == {b["id"]}
+    assert ids("budget_transaction=t1&budget_asset=a1") == {a["id"], b["id"]}
+    assert len(ids("")) == 3
+
+
+def test_budget_linked_flag(client, admin_headers, db):
+    a = create_thing(client, admin_headers, name="Velo")
+    other = create_thing(client, admin_headers, name="Pumpe")
+    _link(db, a["id"], asset="a1")
+    assert client.get(f"/api/things/{a['id']}", headers=admin_headers).json()["budget_linked"] is True
+    assert client.get(f"/api/things/{other['id']}", headers=admin_headers).json()["budget_linked"] is False
+    assert client.get(f"/api/things/{a['id']}", headers=outside()).json()["budget_linked"] is False
+
+
+def test_client_maps_errors(family_budget):
+    family_budget.transactions["t1"] = {"id": "t1"}
+    family_budget.assets["a1"] = {"id": "a1"}
+    family_budget.files["f1"] = (b"%PDF", "application/pdf")
+    assert budget.client.configured() and budget.client.public_url() == "http://budget.local.test"
+    assert budget.client.transaction("tok-Admin", "t1") == {"id": "t1"}
+    assert budget.client.asset("tok-Admin", "a1") == {"id": "a1"}
+    assert budget.client.attachment("tok-Admin", "f1") == (b"%PDF", "application/pdf")
+    assert family_budget.calls[0][0] == "http://budget.test/api/v1/inventory/transactions/t1"
+    assert family_budget.calls[0][1]["Authorization"] == "Bearer tok-Admin"
+    assert "Cf-Connecting-Ip" not in family_budget.calls[0][1]
+
+    with pytest.raises(budget.BudgetRefused) as refused:
+        budget.client.transaction("tok-Admin", "missing")
+    assert refused.value.status == 404
+    family_budget.allowed_tokens["a1"] = {"tok-Parent"}
+    with pytest.raises(budget.BudgetRefused) as refused:
+        budget.client.asset("tok-Admin", "a1")
+    assert refused.value.status == 403
+
+    def down(url, headers):
+        raise urllib.error.URLError("refused")
+
+    budget.client.transport = down
+    with pytest.raises(budget.BudgetUnavailable):
+        budget.client.transaction("tok-Admin", "t1")
+    budget.client.transport = lambda url, headers: (502, b"", "")
+    with pytest.raises(budget.BudgetUnavailable):
+        budget.client.transaction("tok-Admin", "t1")
+
+
+def test_client_is_off_without_url(monkeypatch):
+    monkeypatch.setenv("BUDGET_URL", "")
+    assert not budget.client.configured()

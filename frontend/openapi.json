@@ -165,6 +165,38 @@
             }
           },
           {
+            "name": "budget_transaction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Budget Transaction"
+            }
+          },
+          {
+            "name": "budget_asset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Budget Asset"
+            }
+          },
+          {
             "name": "disposed",
             "in": "query",
             "required": false,
@@ -726,6 +758,71 @@
         }
       }
     },
+    "/api/budget-links": {
+      "get": {
+        "tags": [
+          "budget"
+        ],
+        "summary": "Budget Links Of",
+        "operationId": "budget_links_of_api_budget_links_get",
+        "parameters": [
+          {
+            "name": "transaction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transaction"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLinksOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1048,6 +1145,46 @@
           "file"
         ],
         "title": "Body_add_attachment_api_things__thing_id__attachments_post"
+      },
+      "BudgetLinkThing": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BudgetLinkThing"
+      },
+      "BudgetLinksOut": {
+        "properties": {
+          "visible": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLinkThing"
+            },
+            "type": "array",
+            "title": "Visible"
+          },
+          "hidden": {
+            "type": "integer",
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible",
+          "hidden"
+        ],
+        "title": "BudgetLinksOut",
+        "description": "The things a booking became, as far as the viewer sees them; the others are only counted."
       },
       "ConfigOut": {
         "properties": {
@@ -1604,6 +1741,10 @@
           "receipts_hidden": {
             "type": "integer",
             "title": "Receipts Hidden"
+          },
+          "budget_linked": {
+            "type": "boolean",
+            "title": "Budget Linked"
           }
         },
         "type": "object",
@@ -1632,7 +1773,8 @@
           "updated_at",
           "fields",
           "attachments",
-          "receipts_hidden"
+          "receipts_hidden",
+          "budget_linked"
         ],
         "title": "ThingOut"
       },

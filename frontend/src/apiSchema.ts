@@ -239,6 +239,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Budget Links Of */
+        get: operations["budget_links_of_api_budget_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -369,6 +386,23 @@ export interface components {
             kind: components["schemas"]["AttachmentKind"];
             /** File */
             file: string;
+        };
+        /** BudgetLinkThing */
+        BudgetLinkThing: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BudgetLinksOut
+         * @description The things a booking became, as far as the viewer sees them; the others are only counted.
+         */
+        BudgetLinksOut: {
+            /** Visible */
+            visible: components["schemas"]["BudgetLinkThing"][];
+            /** Hidden */
+            hidden: number;
         };
         /** ConfigOut */
         ConfigOut: {
@@ -551,6 +585,8 @@ export interface components {
             attachments: components["schemas"]["AttachmentOut"][];
             /** Receipts Hidden */
             receipts_hidden: number;
+            /** Budget Linked */
+            budget_linked: boolean;
         };
         /**
          * ThingPatch
@@ -719,6 +755,8 @@ export interface operations {
                 q?: string;
                 owner?: string | null;
                 warranty?: "running" | null;
+                budget_transaction?: string | null;
+                budget_asset?: string | null;
                 disposed?: "false" | "true" | "all";
             };
             header?: never;
@@ -1160,6 +1198,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    budget_links_of_api_budget_links_get: {
+        parameters: {
+            query?: {
+                transaction?: string | null;
+                asset?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLinksOut"];
                 };
             };
             /** @description Validation Error */

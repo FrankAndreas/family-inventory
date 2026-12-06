@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from . import auth, bin as bin_rules, schemas, search, things, timeutil, visibility
+from . import auth, bin as bin_rules, budget_links, schemas, search, things, timeutil, visibility
 from .database import get_db
 
 router = APIRouter(tags=["things"])
@@ -60,6 +60,8 @@ def list_things(
     q: str = "",
     owner: str | None = None,
     warranty: Literal["running"] | None = None,
+    budget_transaction: str | None = None,
+    budget_asset: str | None = None,
     disposed: Literal["false", "true", "all"] = "false",
     viewer: auth.Viewer = Depends(auth.get_viewer),
     db: Session = Depends(get_db),
@@ -74,6 +76,8 @@ def list_things(
     if warranty:
         today = timeutil.today()
         found = [t for t in found if search.warranty_running(t, today)]
+    if budget_transaction or budget_asset:
+        found = [t for t in found if budget_links.is_linked(t, budget_transaction, budget_asset)]
     found = [t for t in found if search.matches(t, q)]
     found.sort(key=lambda t: (search.fold(t.name), t.name))
     return [schemas.thing_summary(t) for t in found]

@@ -153,6 +153,8 @@ class ThingOut(BaseModel):
     # How many receipts were left out, so the page can say "1 Beleg nur für Eltern"; from outside always 0, receipts
     # don't exist there
     receipts_hidden: int
+    # Bought with a booking of the budget, and the viewer is at home (outside: never a budget link)
+    budget_linked: bool
 
 
 def thing_out(viewer: Viewer, thing: Thing) -> ThingOut:
@@ -187,6 +189,8 @@ def thing_out(viewer: Viewer, thing: Thing) -> ThingOut:
         fields=[FieldOut(label=f.label, value=f.value) for f in thing.fields],
         attachments=[attachment_out(a) for a in shown],
         receipts_hidden=0 if viewer.outside else len(present) - len(shown),
+        budget_linked=not viewer.outside
+        and any((thing.budget_transaction_id, thing.budget_item_id, thing.budget_asset_id)),
     )
 
 
@@ -203,6 +207,18 @@ class ThingSummary(BaseModel):
     warranty_until: date | None
     disposed_on: date | None
     cover_id: str | None
+
+
+class BudgetLinkThing(BaseModel):
+    id: str
+    name: str
+
+
+class BudgetLinksOut(BaseModel):
+    """The things a booking became, as far as the viewer sees them; the others are only counted."""
+
+    visible: list[BudgetLinkThing]
+    hidden: int
 
 
 class HomeOut(BaseModel):
