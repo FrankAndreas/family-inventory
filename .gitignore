@@ -1,0 +1,19 @@
+.superpowers/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.coverage
+# The database and files, wherever the backend runs (root data/ in Docker, backend/data/ for scripts/dev-backend.sh)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+node_modules/
+dist/
+.env
+.deploy.env
+e2e/.tmp/
+e2e/test-results/
+e2e/playwright-report/

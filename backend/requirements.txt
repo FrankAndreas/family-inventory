@@ -1,0 +1,14 @@
+fastapi==0.165.0
+uvicorn==0.54.0
+sqlalchemy==2.1.9
+pydantic==2.14.4
+python-multipart==0.0.34
+alembic==1.20.1
+# Time zone database for zoneinfo; the slim Docker image has none
+tzdata==2026.6
+Pillow==13.0.0
+# HEIC photos from iPhones
+pillow-heif==1.9.0
+
+# The family hub's client (who is logged in, the app's people), from an exact commit of family-hub: the image has no git
+family-hub-client @ https://github.com/FrankAndreas/family-hub/archive/7a9848864c6fad37f791f8ed0f3d4521c4276936.tar.gz#subdirectory=client

@@ -1,0 +1,6 @@
+/* Tailwind v4: the v3 `@tailwind base/components/utilities` directives no longer generate spacing, colours or sizes */
+@import "tailwindcss";
+/* The family look by role (family-hub-theme): body, .glass-card, .btn-primary, bg-surface, text-muted, ... */
+@import "family-hub-theme/theme.css";
+/* The palette-colour checker's examples aren't classes of this app */
+@source not "../scripts";
