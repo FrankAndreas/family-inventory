@@ -123,3 +123,46 @@ def test_client_maps_errors(family_budget):
 def test_client_is_off_without_url(monkeypatch):
     monkeypatch.setenv("BUDGET_URL", "")
     assert not budget.client.configured()
+
+
+def test_list_filter_refused_outside(client, admin_headers):
+    for query in ("budget_transaction=t1", "budget_asset=a1"):
+        response = client.get(f"/api/things?{query}", headers=outside())
+        assert response.status_code == 403 and response.json()["detail"] == "not_from_outside"
+
+
+def test_list_filter_hides_unseen_things(client, admin_headers, lena, db):
+    mine = create_thing(client, admin_headers, name="Velo")
+    secret = create_thing(client, lena[0], name="Tagebuch", owner_id=lena[1], visibility="ONLY_ME")
+    _link(db, mine["id"], transaction="t1")
+    _link(db, secret["id"], transaction="t1")
+    listed = client.get("/api/things?budget_transaction=t1", headers=admin_headers).json()
+    assert [t["id"] for t in listed] == [mine["id"]]
+
+
+def test_client_does_not_follow_redirects(monkeypatch):
+    """A 3xx is an unavailable budget, and the token is not sent on to the redirect's target."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("BUDGET_URL", f"http://127.0.0.1:{server.server_port}")
+    try:
+        with pytest.raises(budget.BudgetUnavailable):
+            budget.BudgetClient().transaction("tok-Admin", "t1")
+    finally:
+        server.shutdown()
+    assert [path for path, _ in seen] == ["/api/v1/inventory/transactions/t1"]

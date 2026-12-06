@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, bin as bin_rules, budget_links, schemas, search, things, timeutil, visibility
 from .database import get_db
+from .errors import Forbidden
 
 router = APIRouter(tags=["things"])
 
@@ -77,6 +78,8 @@ def list_things(
         today = timeutil.today()
         found = [t for t in found if search.warranty_running(t, today)]
     if budget_transaction or budget_asset:
+        if viewer.outside:
+            raise Forbidden("not_from_outside")
         found = [t for t in found if budget_links.is_linked(t, budget_transaction, budget_asset)]
     found = [t for t in found if search.matches(t, q)]
     found.sort(key=lambda t: (search.fold(t.name), t.name))

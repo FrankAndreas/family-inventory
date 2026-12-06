@@ -20,17 +20,28 @@ class BudgetUnavailable(Exception):
 
 
 class BudgetRefused(Exception):
-    """The budget answered no: 404 (not there, or not for this person) or 403 (a child)."""
+    """The budget answered with a 4xx: 404 (not there, or not for this person), 403 (a child), 401 (our login was not
+    accepted); `.status` tells which."""
 
     def __init__(self, status: int):
         super().__init__(status)
         self.status = status
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect comes back as its status: following it would carry the person's token to wherever it points."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def _http(url: str, headers: dict[str, str]) -> tuple[int, bytes, str]:
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310 - the budget's URL
+        with _opener.open(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310 - the budget's URL
             return response.status, response.read(), response.headers.get("Content-Type", "")
     except urllib.error.HTTPError as error:
         return error.code, b"", ""
@@ -60,7 +71,8 @@ class BudgetClient:
             raise
         except (urllib.error.URLError, OSError) as error:
             raise BudgetUnavailable(type(error).__name__) from None
-        if status >= 500:
+        # 3xx: a misconfigured address, not an answer of the budget
+        if status >= 500 or 300 <= status < 400:
             raise BudgetUnavailable(str(status))
         if status != 200:
             raise BudgetRefused(status)
