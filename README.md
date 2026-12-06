@@ -17,6 +17,8 @@ person.
 - **Disposing and the bin:** a thing that is gone from the household keeps its receipts; deleted things and files stay
   30 days in the bin and can be restored.
 - **One login for the family** through the family hub (FrankAndreas/family-hub), with parent and child roles.
+- **Optional connection to the family budget:** parents at home take things over from a booking, with price and receipts, and
+  find the booking again from the thing (`BUDGET_URL`, see README_DOCKER.md "Verbindung zum Budget").
 
 ## Running it
 

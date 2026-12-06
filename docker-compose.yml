@@ -25,6 +25,8 @@ services:
       - HUB_URL=${HUB_URL:-}
       - HUB_PUBLIC_URL=${HUB_PUBLIC_URL:-}
       - HUB_APP_KEY=${HUB_APP_KEY:-inventory}
+      - BUDGET_URL=${BUDGET_URL:-}
+      - BUDGET_PUBLIC_URL=${BUDGET_PUBLIC_URL:-}
       # de or en: language of people the hub has no language for
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-de}
       - TZ=${TZ:-Europe/Zurich}

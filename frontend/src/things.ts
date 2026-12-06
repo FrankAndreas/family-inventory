@@ -1,5 +1,6 @@
 import api, { fetchBlob } from './api';
 import type { Schemas } from './apiTypes';
+import type { BudgetPreview, BudgetThingsIn } from './budgetImport';
 import type { ThingNew, ThingPatch } from './thingForm';
 import type { Attachment, AttachmentKind, Home, Thing, ThingSummary } from './types';
 
@@ -10,6 +11,9 @@ export interface ThingFilter {
     owner: string;
     warranty: '' | 'running';
     disposed: DisposedFilter;
+    // Only what one booking or investment of the budget became
+    budgetTransaction?: string;
+    budgetAsset?: string;
 }
 
 export const fetchHome = async () => (await api.get<Home>('/api/home')).data;
@@ -20,6 +24,8 @@ export const fetchThings = async (filter: ThingFilter) => {
     if (filter.q.trim()) params.q = filter.q.trim();
     if (filter.owner) params.owner = filter.owner;
     if (filter.warranty) params.warranty = filter.warranty;
+    if (filter.budgetTransaction) params.budget_transaction = filter.budgetTransaction;
+    if (filter.budgetAsset) params.budget_asset = filter.budgetAsset;
     return (await api.get<ThingSummary[]>('/api/things', { params })).data;
 };
 
@@ -61,3 +67,11 @@ export type Bin = Schemas['BinOut'];
 export const fetchBin = async () => (await api.get<Bin>('/api/bin')).data;
 export const restoreThing = async (id: string) => (await api.post<Thing>(`/api/bin/things/${id}/restore`)).data;
 export const restoreAttachment = async (id: string) => (await api.post<Attachment>(`/api/bin/attachments/${id}/restore`)).data;
+
+// The budget (home only: the backend answers 403 from outside, and the page never asks)
+export const fetchBudgetPreview = async (source: BudgetPreview['source'], id: string) =>
+    (await api.get<BudgetPreview>(`/api/budget/${source === 'asset' ? 'assets' : 'transactions'}/${encodeURIComponent(id)}`)).data;
+export const createFromBudget = async (body: BudgetThingsIn) =>
+    (await api.post<Schemas['BudgetThingsOut']>('/api/budget/things', body)).data.things;
+export const fetchBudgetLink = async (thingId: string) =>
+    (await api.get<Schemas['BudgetLinkOut']>(`/api/things/${thingId}/budget-link`)).data.url;

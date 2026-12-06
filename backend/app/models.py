@@ -82,6 +82,11 @@ class Thing(Base):
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
     # Set: in the bin (30 days)
     deleted_at = Column(DateTime)
+    # Where the thing was bought in the family budget (set only by the import from there): the booking, the line of
+    # the receipt (a hint only: the budget recreates lines when a booking is edited) and the investment
+    budget_transaction_id = Column(String(36), index=True)
+    budget_item_id = Column(String(36))
+    budget_asset_id = Column(String(36), index=True)
 
     owner = relationship(User, foreign_keys=[owner_id])
     fields = relationship(

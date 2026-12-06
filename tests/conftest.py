@@ -14,8 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+import fake_budget  # noqa: E402
 import fake_hub  # noqa: E402
-from app import database, hub, hub_people, models  # noqa: E402
+from app import budget, database, hub, hub_people, models  # noqa: E402
 from app.main import app  # noqa: E402
 from helpers import ADMIN, login  # noqa: E402
 
@@ -43,6 +44,16 @@ def family_hub(monkeypatch):
     from app import auth
 
     auth._forced_for.clear()
+
+
+@pytest.fixture(autouse=True)
+def family_budget(monkeypatch):
+    """A fake family budget instead of the real one (tests/fake_budget.py), switched on."""
+    fake = fake_budget.FakeBudget()
+    monkeypatch.setenv("BUDGET_URL", fake.base)
+    monkeypatch.setenv("BUDGET_PUBLIC_URL", "http://budget.local.test")
+    monkeypatch.setattr(budget.client, "transport", fake)
+    return fake
 
 
 @pytest.fixture

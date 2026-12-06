@@ -28,6 +28,7 @@ const thing: Thing = {
     fields: [{ label: 'Seriennummer', value: 'SN-0042' }],
     attachments: [],
     receipts_hidden: 0,
+    budget_linked: false,
 };
 
 describe('toPatch', () => {
