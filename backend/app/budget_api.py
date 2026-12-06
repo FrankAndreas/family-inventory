@@ -4,7 +4,7 @@ budget_links.py and budget_import.py."""
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
-from . import auth, budget_import, budget_links, schemas
+from . import auth, budget_import, budget_links, schemas, things
 from .database import get_db
 from .errors import Forbidden
 from .http_errors import api_error
@@ -66,3 +66,14 @@ def things_from_budget(
 ):
     made = budget_import.create(db, viewer, _token(request, viewer), data)
     return schemas.BudgetThingsOut(things=[schemas.thing_out(viewer, thing) for thing in made])
+
+
+@router.get("/things/{thing_id}/budget-link", response_model=schemas.BudgetLinkOut)
+def budget_link(
+    thing_id: str,
+    request: Request,
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    thing = things.get_visible(db, viewer, thing_id)
+    return schemas.BudgetLinkOut(url=budget_links.link_back(viewer, thing, _token(request, viewer)))

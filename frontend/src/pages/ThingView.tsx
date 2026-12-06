@@ -8,7 +8,7 @@ import DisposeDialog from '../components/DisposeDialog';
 import Notes from '../components/Notes';
 import WarrantyBadge from '../components/WarrantyBadge';
 import { formatDate, formatPrice } from '../format';
-import { attachmentPath, deleteThing, downloadAttachment, fetchThing, thumbnailPath, updateThing } from '../things';
+import { attachmentPath, deleteThing, downloadAttachment, fetchBudgetLink, fetchThing, thumbnailPath, updateThing } from '../things';
 import type { Attachment, AttachmentKind, Thing } from '../types';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
 
@@ -73,6 +73,7 @@ function ThingBody({ id }: { id: string }) {
     const [disposing, setDisposing] = useState(false);
     const { user } = useAuth();
     const navigate = useNavigate();
+    const [budgetUrl, setBudgetUrl] = useState<string | null>(null);
 
     useEffect(() => {
         let current = true;
@@ -83,6 +84,19 @@ function ThingBody({ id }: { id: string }) {
             current = false;
         };
     }, [id]);
+
+    // The budget confirms the link with the parent's own login; on any failure no link is shown
+    const wantsBudgetLink = thing?.budget_linked && user?.role === 'PARENT' && !user.outside;
+    useEffect(() => {
+        if (!wantsBudgetLink) return;
+        let current = true;
+        fetchBudgetLink(id)
+            .then((url) => current && setBudgetUrl(url))
+            .catch(() => {});
+        return () => {
+            current = false;
+        };
+    }, [id, wantsBudgetLink]);
 
     const back = <Link to="/sachen" className="text-accent hover:underline">{t('common.backToList')}</Link>;
     if (error) {
@@ -149,6 +163,13 @@ function ThingBody({ id }: { id: string }) {
                     )}
                     <button type="button" onClick={() => void remove()} className={BUTTON_DANGER}>{t('common.delete')}</button>
                 </div>
+            )}
+            {budgetUrl && wantsBudgetLink && (
+                <p>
+                    <a href={budgetUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                        {t('budget.openInBudget')}
+                    </a>
+                </p>
             )}
             {canChange && thing.disposed_on && <p className="text-sm text-muted">{t('dispose.undoHint')}</p>}
             {actionError && <p className={ERROR} role="alert">{actionError}</p>}

@@ -9,15 +9,10 @@ from sqlalchemy.orm import Session
 
 from . import attachments, budget, budget_links, files, models, schemas, things
 from .auth import Viewer
-from .errors import NotFound, Refused
+from .budget_links import BudgetUnavailable
+from .errors import NotFound
 
 PDF = "application/pdf"
-
-
-class BudgetUnavailable(Refused):
-    """The budget doesn't answer: the person can try again later."""
-
-    status = 503
 
 
 @dataclass

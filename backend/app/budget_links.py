@@ -4,9 +4,16 @@ budget_api.py."""
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
-from . import visibility
+from . import budget, visibility
 from .auth import Viewer
+from .errors import Forbidden, NotFound, Refused
 from .models import Thing
+
+
+class BudgetUnavailable(Refused):
+    """The budget doesn't answer: the person can try again later."""
+
+    status = 503
 
 
 def linked_to(query: Select, transaction: str | None, asset: str | None) -> Select:
@@ -33,3 +40,24 @@ def is_linked(thing: Thing, transaction: str | None, asset: str | None) -> bool:
     return bool(
         (transaction and thing.budget_transaction_id == transaction) or (asset and thing.budget_asset_id == asset)
     )
+
+
+def link_back(viewer: Viewer, thing: Thing, token: str) -> str:
+    """The thing's booking in the budget, for parents at home: the budget confirms it with the viewer's own token, so a
+    link is never shown for something they can't open there. Everything else is "not found"."""
+    if viewer.outside:
+        raise Forbidden("not_from_outside")
+    if not viewer.is_parent or not budget.client.configured():
+        raise NotFound("budget_not_found")
+    try:
+        if thing.budget_transaction_id:
+            budget.client.transaction(token, thing.budget_transaction_id)
+            return f"{budget.client.public_url()}/?booking={thing.budget_transaction_id}"
+        if thing.budget_asset_id:
+            budget.client.asset(token, thing.budget_asset_id)
+            return f"{budget.client.public_url()}/?asset={thing.budget_asset_id}"
+    except budget.BudgetRefused:
+        pass
+    except budget.BudgetUnavailable:
+        raise BudgetUnavailable("budget_unavailable") from None
+    raise NotFound("budget_not_found")

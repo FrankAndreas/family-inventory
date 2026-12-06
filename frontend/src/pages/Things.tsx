@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api';
 import ThingRow from '../components/ThingRow';
 import { fetchThings, type DisposedFilter, type ThingFilter } from '../things';
@@ -21,6 +21,8 @@ export default function Things() {
         owner: params.get('owner') ?? '',
         warranty: params.get('warranty') === 'running' ? 'running' : '',
         disposed: DISPOSED.find((d) => d === disposed) ?? 'false',
+        budgetTransaction: params.get('budget_transaction') ?? '',
+        budgetAsset: params.get('budget_asset') ?? '',
     };
     const [things, setThings] = useState<ThingSummary[] | null>(null);
     const [people, setPeople] = useState<Person[]>([]);
@@ -32,9 +34,10 @@ export default function Things() {
 
     const { q, owner, warranty } = filter;
     const disposedFilter = filter.disposed;
+    const { budgetTransaction, budgetAsset } = filter;
     useEffect(() => {
         let current = true;
-        fetchThings({ q, owner, warranty, disposed: disposedFilter })
+        fetchThings({ q, owner, warranty, disposed: disposedFilter, budgetTransaction, budgetAsset })
             .then((found) => {
                 if (!current) return;
                 setThings(found);
@@ -44,7 +47,7 @@ export default function Things() {
         return () => {
             current = false;
         };
-    }, [q, owner, warranty, disposedFilter]);
+    }, [q, owner, warranty, disposedFilter, budgetTransaction, budgetAsset]);
 
     // Default values stay out of the address
     const change = (key: string, value: string) => {
@@ -57,6 +60,12 @@ export default function Things() {
     return (
         <div className={`${PAGE} space-y-4`}>
             <h1 className="text-xl font-semibold">{t('things.title')}</h1>
+            {(budgetTransaction || budgetAsset) && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <h2 className="font-medium">{t('budget.fromBooking')}</h2>
+                    <Link to="/sachen" className="text-accent hover:underline">{t('budget.clearFilter')}</Link>
+                </div>
+            )}
             <div role="group" aria-label={t('things.filters')} className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm sm:col-span-2">
                     <span className="text-muted">{t('things.search')}</span>

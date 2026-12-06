@@ -214,6 +214,12 @@ class BudgetLinkThing(BaseModel):
     name: str
 
 
+class BudgetLinkOut(BaseModel):
+    """Where a thing's booking is in the budget (the browser's address)."""
+
+    url: str
+
+
 class BudgetLinksOut(BaseModel):
     """The things a booking became, as far as the viewer sees them; the others are only counted."""
 

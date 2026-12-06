@@ -166,3 +166,58 @@ def test_client_does_not_follow_redirects(monkeypatch):
     finally:
         server.shutdown()
     assert [path for path, _ in seen] == ["/api/v1/inventory/transactions/t1"]
+
+
+def _link_of(client, headers, thing_id):
+    return client.get(f"/api/things/{thing_id}/budget-link", headers=headers)
+
+
+def test_budget_link_for_parent_at_home(client, admin_headers, family_budget, db):
+    family_budget.transactions["t1"] = {"id": "t1"}
+    family_budget.assets["a1"] = {"id": "a1"}
+    booked = create_thing(client, admin_headers, name="Velo")
+    invested = create_thing(client, admin_headers, name="Pumpe")
+    _link(db, booked["id"], transaction="t1", asset="a1")
+    _link(db, invested["id"], asset="a1")
+    assert _link_of(client, admin_headers, booked["id"]).json() == {"url": "http://budget.local.test/?booking=t1"}
+    assert _link_of(client, admin_headers, invested["id"]).json() == {"url": "http://budget.local.test/?asset=a1"}
+    # The viewer's own token confirmed it
+    assert family_budget.calls[0][1]["Authorization"] == "Bearer tok-Admin"
+
+
+def test_budget_link_child_404(client, admin_headers, lena, family_budget, db):
+    family_budget.transactions["t1"] = {"id": "t1"}
+    thing = create_thing(client, admin_headers, name="Velo")
+    _link(db, thing["id"], transaction="t1")
+    response = _link_of(client, lena[0], thing["id"])
+    assert response.status_code == 404 and response.json()["detail"] == "budget_not_found"
+    assert family_budget.calls == []
+
+
+def test_budget_link_outside_403(client, admin_headers, family_budget, db):
+    family_budget.transactions["t1"] = {"id": "t1"}
+    thing = create_thing(client, admin_headers, name="Velo")
+    _link(db, thing["id"], transaction="t1")
+    response = _link_of(client, outside(), thing["id"])
+    assert response.status_code == 403 and response.json()["detail"] == "not_from_outside"
+    assert family_budget.calls == []
+
+
+def test_budget_link_when_budget_refuses_404(client, admin_headers, family_budget, db):
+    thing = create_thing(client, admin_headers, name="Velo")
+    assert _link_of(client, admin_headers, thing["id"]).status_code == 404  # no budget id
+    _link(db, thing["id"], transaction="gone")
+    response = _link_of(client, admin_headers, thing["id"])
+    assert response.status_code == 404 and response.json()["detail"] == "budget_not_found"
+
+
+def test_budget_link_budget_down_503(client, admin_headers, db, monkeypatch):
+    thing = create_thing(client, admin_headers, name="Velo")
+    _link(db, thing["id"], transaction="t1")
+
+    def down(url, headers):
+        raise budget.BudgetUnavailable("timeout")
+
+    monkeypatch.setattr(budget.client, "transport", down)
+    response = _link_of(client, admin_headers, thing["id"])
+    assert response.status_code == 503 and response.json()["detail"] == "budget_unavailable"

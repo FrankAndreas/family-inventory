@@ -307,6 +307,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/things/{thing_id}/budget-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Budget Link */
+        get: operations["budget_link_api_things__thing_id__budget_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -437,6 +454,14 @@ export interface components {
             kind: components["schemas"]["AttachmentKind"];
             /** File */
             file: string;
+        };
+        /**
+         * BudgetLinkOut
+         * @description Where a thing's booking is in the budget (the browser's address).
+         */
+        BudgetLinkOut: {
+            /** Url */
+            url: string;
         };
         /** BudgetLinkThing */
         BudgetLinkThing: {
@@ -1491,6 +1516,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetThingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    budget_link_api_things__thing_id__budget_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLinkOut"];
                 };
             };
             /** @description Validation Error */

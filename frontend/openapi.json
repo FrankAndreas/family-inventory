@@ -948,6 +948,48 @@
         }
       }
     },
+    "/api/things/{thing_id}/budget-link": {
+      "get": {
+        "tags": [
+          "budget"
+        ],
+        "summary": "Budget Link",
+        "operationId": "budget_link_api_things__thing_id__budget_link_get",
+        "parameters": [
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1270,6 +1312,20 @@
           "file"
         ],
         "title": "Body_add_attachment_api_things__thing_id__attachments_post"
+      },
+      "BudgetLinkOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "BudgetLinkOut",
+        "description": "Where a thing's booking is in the budget (the browser's address)."
       },
       "BudgetLinkThing": {
         "properties": {
