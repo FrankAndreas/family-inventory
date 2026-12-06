@@ -90,8 +90,7 @@ def _apply(thing: models.Thing, viewer: Viewer, changes: dict[str, Any]) -> None
         ]
 
 
-def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
-    changes = data.model_dump(exclude_unset=True)
+def _check_new(db: Session, viewer: Viewer, data: schemas.ThingIn, changes: dict[str, Any]) -> None:
     if not viewer.is_parent and data.owner_id != viewer.id:
         # A child adds only their own things (also Household is the parents')
         raise Forbidden("own_things_only")
@@ -100,6 +99,18 @@ def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
     _check_new_owner(db, data.owner_id)
     _check_private(db, data.owner_id, data.visibility)
     _check_cover(viewer, None, changes)
+
+
+def check_new(db: Session, viewer: Viewer, data: schemas.ThingIn) -> None:
+    """The rules create() applies, without making anything: the budget's import checks all its things before it
+    makes the first."""
+    _check_new(db, viewer, data, data.model_dump(exclude_unset=True))
+
+
+def create(db: Session, viewer: Viewer, data: schemas.ThingIn) -> models.Thing:
+    changes = data.model_dump(exclude_unset=True)
+    # The checks may drop a key (a child's unchanged price switch): applied as they leave it
+    _check_new(db, viewer, data, changes)
     thing = models.Thing(created_by=viewer.id, visibility=data.visibility)
     _apply(thing, viewer, changes)
     db.add(thing)

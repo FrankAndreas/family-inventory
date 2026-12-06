@@ -256,6 +256,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Transaction */
+        get: operations["preview_transaction_api_budget_transactions__transaction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budget/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Asset */
+        get: operations["preview_asset_api_budget_assets__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budget/things": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Things From Budget */
+        post: operations["things_from_budget_api_budget_things_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -403,6 +454,121 @@ export interface components {
             visible: components["schemas"]["BudgetLinkThing"][];
             /** Hidden */
             hidden: number;
+        };
+        /**
+         * BudgetPreview
+         * @description A booking or an investment of the budget, as the page offers it for new things.
+         */
+        BudgetPreview: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "transaction" | "asset";
+            /** Id */
+            id: string;
+            /** Transaction Id */
+            transaction_id: string | null;
+            /** Asset Id */
+            asset_id: string | null;
+            /** Date */
+            date: string | null;
+            /** Text */
+            text: string;
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Suggested Owner Id */
+            suggested_owner_id: number | null;
+            /** Items */
+            items: components["schemas"]["BudgetPreviewItem"][];
+            /** Receipts */
+            receipts: components["schemas"]["BudgetReceipt"][];
+            links: components["schemas"]["BudgetLinksOut"];
+        };
+        /**
+         * BudgetPreviewItem
+         * @description A line of the booking's receipt.
+         */
+        BudgetPreviewItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Suggested Owner Id */
+            suggested_owner_id: number | null;
+            /** Pickable */
+            pickable: boolean;
+        };
+        /** BudgetReceipt */
+        BudgetReceipt: {
+            /** Id */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Copied */
+            copied: boolean;
+        };
+        /** BudgetThingIn */
+        BudgetThingIn: {
+            /** Name */
+            name: string;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Shop */
+            shop?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Owner Id */
+            owner_id?: number | null;
+            /** @default ALL */
+            visibility: components["schemas"]["Visibility"];
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Price Cents */
+            price_cents?: number | null;
+            /**
+             * Price Public
+             * @default false
+             */
+            price_public: boolean;
+            /** Warranty Until */
+            warranty_until?: string | null;
+            /** Disposed On */
+            disposed_on?: string | null;
+            /** Cover Id */
+            cover_id?: string | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: components["schemas"]["FieldIn"][];
+            /** Budget Item Id */
+            budget_item_id?: string | null;
+        };
+        /** BudgetThingsIn */
+        BudgetThingsIn: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "transaction" | "asset";
+            /** Id */
+            id: string;
+            /** Things */
+            things: components["schemas"]["BudgetThingIn"][];
+        };
+        /** BudgetThingsOut */
+        BudgetThingsOut: {
+            /** Things */
+            things: components["schemas"]["ThingOut"][];
         };
         /** ConfigOut */
         ConfigOut: {
@@ -1230,6 +1396,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetLinksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_transaction_api_budget_transactions__transaction_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_asset_api_budget_assets__asset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    things_from_budget_api_budget_things_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetThingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetThingsOut"];
                 };
             };
             /** @description Validation Error */

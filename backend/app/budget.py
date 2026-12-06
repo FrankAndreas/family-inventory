@@ -4,6 +4,7 @@ refuses anything that carries Cf-Connecting-Ip, so callers never ask for a reque
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
@@ -50,6 +51,13 @@ def _http(url: str, headers: dict[str, str]) -> tuple[int, bytes, str]:
         raise BudgetUnavailable(type(error).__name__) from None
 
 
+def _segment(value: str) -> str:
+    """An id from the page as one segment of the budget's path: it can't reach another of the budget's endpoints."""
+    if value in ("", ".", ".."):
+        raise BudgetRefused(404)
+    return urllib.parse.quote(value, safe="")
+
+
 class BudgetClient:
     """Settings are read when used: BUDGET_URL (how the backend reaches the budget) and BUDGET_PUBLIC_URL (the
     browser's address of it). Empty: the connection is off."""
@@ -86,14 +94,14 @@ class BudgetClient:
             raise BudgetUnavailable("ValueError") from None
 
     def transaction(self, token: str, transaction_id: str) -> dict:
-        return self._json(token, f"inventory/transactions/{transaction_id}")
+        return self._json(token, f"inventory/transactions/{_segment(transaction_id)}")
 
     def asset(self, token: str, asset_id: str) -> dict:
-        return self._json(token, f"inventory/assets/{asset_id}")
+        return self._json(token, f"inventory/assets/{_segment(asset_id)}")
 
     def attachment(self, token: str, attachment_id: str) -> tuple[bytes, str]:
         """The file's bytes and content type."""
-        return self._get(token, f"attachments/{attachment_id}")
+        return self._get(token, f"attachments/{_segment(attachment_id)}")
 
 
 client = BudgetClient()

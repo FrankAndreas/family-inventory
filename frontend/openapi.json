@@ -823,6 +823,131 @@
         }
       }
     },
+    "/api/budget/transactions/{transaction_id}": {
+      "get": {
+        "tags": [
+          "budget"
+        ],
+        "summary": "Preview Transaction",
+        "operationId": "preview_transaction_api_budget_transactions__transaction_id__get",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/budget/assets/{asset_id}": {
+      "get": {
+        "tags": [
+          "budget"
+        ],
+        "summary": "Preview Asset",
+        "operationId": "preview_asset_api_budget_assets__asset_id__get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/budget/things": {
+      "post": {
+        "tags": [
+          "budget"
+        ],
+        "summary": "Things From Budget",
+        "operationId": "things_from_budget_api_budget_things_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetThingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetThingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1185,6 +1310,410 @@
         ],
         "title": "BudgetLinksOut",
         "description": "The things a booking became, as far as the viewer sees them; the others are only counted."
+      },
+      "BudgetPreview": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "asset"
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "suggested_owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Owner Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetPreviewItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceipt"
+            },
+            "type": "array",
+            "title": "Receipts"
+          },
+          "links": {
+            "$ref": "#/components/schemas/BudgetLinksOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "transaction_id",
+          "asset_id",
+          "date",
+          "text",
+          "amount_cents",
+          "suggested_owner_id",
+          "items",
+          "receipts",
+          "links"
+        ],
+        "title": "BudgetPreview",
+        "description": "A booking or an investment of the budget, as the page offers it for new things."
+      },
+      "BudgetPreviewItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "suggested_owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Owner Id"
+          },
+          "pickable": {
+            "type": "boolean",
+            "title": "Pickable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amount_cents",
+          "suggested_owner_id",
+          "pickable"
+        ],
+        "title": "BudgetPreviewItem",
+        "description": "A line of the booking's receipt."
+      },
+      "BudgetReceipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "copied": {
+            "type": "boolean",
+            "title": "Copied"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "copied"
+        ],
+        "title": "BudgetReceipt"
+      },
+      "BudgetThingIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "manufacturer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manufacturer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "shop": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility",
+            "default": "ALL"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "price_public": {
+            "type": "boolean",
+            "title": "Price Public",
+            "default": false
+          },
+          "warranty_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Until"
+          },
+          "disposed_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposed On"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Fields",
+            "default": []
+          },
+          "budget_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Item Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BudgetThingIn"
+      },
+      "BudgetThingsIn": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "asset"
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetThingIn"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Things"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "things"
+        ],
+        "title": "BudgetThingsIn"
+      },
+      "BudgetThingsOut": {
+        "properties": {
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/ThingOut"
+            },
+            "type": "array",
+            "title": "Things"
+          }
+        },
+        "type": "object",
+        "required": [
+          "things"
+        ],
+        "title": "BudgetThingsOut"
       },
       "ConfigOut": {
         "properties": {
