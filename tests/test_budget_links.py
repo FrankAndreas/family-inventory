@@ -125,6 +125,32 @@ def test_client_is_off_without_url(monkeypatch):
     assert not budget.client.configured()
 
 
+def test_client_is_off_without_public_url(monkeypatch):
+    # Both are needed (like the budget side): a link without a base would be a relative "/?booking="
+    monkeypatch.setenv("BUDGET_PUBLIC_URL", "")
+    assert not budget.client.configured()
+
+
+def test_budget_link_not_relative_without_public_url(client, admin_headers, family_budget, db, monkeypatch):
+    family_budget.transactions["t1"] = {"id": "t1"}
+    thing = create_thing(client, admin_headers, name="Velo")
+    _link(db, thing["id"], transaction="t1")
+    monkeypatch.setenv("BUDGET_PUBLIC_URL", "")
+    response = _link_of(client, admin_headers, thing["id"])
+    assert response.status_code == 404 and response.json()["detail"] == "budget_not_found"
+
+
+def test_list_filter_takes_both_ids_as_or(client, admin_headers, db):
+    booked = create_thing(client, admin_headers, name="Velo")
+    invested = create_thing(client, admin_headers, name="Pumpe")
+    other = create_thing(client, admin_headers, name="Anderes")
+    _link(db, booked["id"], transaction="t1")
+    _link(db, invested["id"], asset="a1")
+    _link(db, other["id"], transaction="t2", asset="a2")
+    listed = client.get("/api/things?budget_transaction=t1&budget_asset=a1", headers=admin_headers).json()
+    assert sorted(t["id"] for t in listed) == sorted([booked["id"], invested["id"]])
+
+
 def test_list_filter_refused_outside(client, admin_headers):
     for query in ("budget_transaction=t1", "budget_asset=a1"):
         response = client.get(f"/api/things?{query}", headers=outside())
@@ -183,6 +209,19 @@ def test_budget_link_for_parent_at_home(client, admin_headers, family_budget, db
     assert _link_of(client, admin_headers, invested["id"]).json() == {"url": "http://budget.local.test/?asset=a1"}
     # The viewer's own token confirmed it
     assert family_budget.calls[0][1]["Authorization"] == "Bearer tok-Admin"
+
+
+def test_budget_link_falls_back_to_the_asset_when_the_booking_is_refused(client, admin_headers, family_budget, db):
+    # The booking is another parent's (403 for this token), the investment is open
+    family_budget.transactions["t1"] = {"id": "t1"}
+    family_budget.assets["a1"] = {"id": "a1"}
+    family_budget.allowed_tokens["t1"] = {"tok-Other"}
+    thing = create_thing(client, admin_headers, name="Velo")
+    _link(db, thing["id"], transaction="t1", asset="a1")
+    assert _link_of(client, admin_headers, thing["id"]).json() == {"url": "http://budget.local.test/?asset=a1"}
+    # Both refused: not found, as before
+    family_budget.allowed_tokens["a1"] = {"tok-Other"}
+    assert _link_of(client, admin_headers, thing["id"]).status_code == 404
 
 
 def test_budget_link_child_404(client, admin_headers, lena, family_budget, db):

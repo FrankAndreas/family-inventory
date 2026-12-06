@@ -66,7 +66,7 @@ class BudgetClient:
         self.transport: Transport = transport or _http
 
     def configured(self) -> bool:
-        return bool(config.env("BUDGET_URL"))
+        return bool(config.env("BUDGET_URL") and config.env("BUDGET_PUBLIC_URL"))
 
     def public_url(self) -> str:
         return config.env("BUDGET_PUBLIC_URL").rstrip("/")

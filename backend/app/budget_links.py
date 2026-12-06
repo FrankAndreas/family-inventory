@@ -49,15 +49,20 @@ def link_back(viewer: Viewer, thing: Thing, token: str) -> str:
         raise Forbidden("not_from_outside")
     if not viewer.is_parent or not budget.client.configured():
         raise NotFound("budget_not_found")
-    try:
-        if thing.budget_transaction_id:
-            budget.client.transaction(token, thing.budget_transaction_id)
-            return f"{budget.client.public_url()}/?booking={thing.budget_transaction_id}"
-        if thing.budget_asset_id:
-            budget.client.asset(token, thing.budget_asset_id)
-            return f"{budget.client.public_url()}/?asset={thing.budget_asset_id}"
-    except budget.BudgetRefused:
-        pass
-    except budget.BudgetUnavailable:
-        raise BudgetUnavailable("budget_unavailable") from None
+    base = budget.client.public_url()
+    # The booking first; if the budget refuses it, the investment may still be one the person can open
+    candidates = [
+        (thing.budget_transaction_id, budget.client.transaction, "?booking="),
+        (thing.budget_asset_id, budget.client.asset, "?asset="),
+    ]
+    for budget_id, check, query in candidates:
+        if not budget_id:
+            continue
+        try:
+            check(token, budget_id)
+        except budget.BudgetRefused:
+            continue
+        except budget.BudgetUnavailable:
+            raise BudgetUnavailable("budget_unavailable") from None
+        return f"{base}/{query}{budget_id}"
     raise NotFound("budget_not_found")
