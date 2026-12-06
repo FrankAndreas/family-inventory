@@ -9,6 +9,8 @@ import { HUB_OUTBOX, PYTHON as python } from './tests/helpers';
 export const BACKEND = 'http://localhost:8101';
 export const FRONTEND = 'http://localhost:3101';
 export const HUB = 'http://localhost:8131';
+// A stand-in for the family budget (fake-budget.mjs)
+export const BUDGET = 'http://localhost:8141';
 const data = path.resolve(__dirname, '.tmp', 'data');
 const hubData = path.resolve(__dirname, '.tmp', 'hub');
 const hubDir = path.resolve(process.env.HUB_DIR ?? path.join(__dirname, '..', '..', 'family-hub'));
@@ -53,6 +55,13 @@ export default defineConfig({
             timeout: 60_000,
         },
         {
+            command: 'node fake-budget.mjs',
+            cwd: __dirname,
+            url: `${BUDGET}/health`,
+            reuseExistingServer: false,
+            timeout: 30_000,
+        },
+        {
             command: `rm -rf "${data}" && mkdir -p "${data}" && "${python}" -m uvicorn app.main:app --port 8101`,
             cwd: path.resolve(__dirname, '..', 'backend'),
             url: `${BACKEND}/health`,
@@ -62,6 +71,8 @@ export default defineConfig({
                 HUB_URL: HUB,
                 HUB_PUBLIC_URL: HUB,
                 HUB_APP_KEY: 'inventory',
+                BUDGET_URL: BUDGET,
+                BUDGET_PUBLIC_URL: BUDGET,
                 DEFAULT_LANGUAGE: 'en',
             },
             reuseExistingServer: false,
