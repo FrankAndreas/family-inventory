@@ -117,7 +117,7 @@ def test_preview_asset_reads_purchase_booking(client, admin_headers, lena, booki
         "name": "Waschmaschine",
         "price_cents": 120000,
         "purchase_date": None,
-        "owner_hub_id": None,
+        "owner_hub_id": lena[2],
         "common": True,
         "purchase_transaction_id": None,
     }
@@ -315,3 +315,54 @@ def test_ids_stay_one_path_segment(family_budget):
     assert family_budget.calls[-1][0] == "http://budget.test/api/v1/inventory/transactions/..%2F..%2Fattachments%2Ff1"
     with pytest.raises(budget.BudgetRefused):
         budget.client.asset("tok-Admin", "..")
+
+
+@pytest.fixture
+def private_purchase(family_budget, lena, booking):
+    """A common investment bought from the other parent's own account: the Admin sees the asset, not the booking."""
+    family_budget.assets["a3"] = {
+        "id": "a3",
+        "name": "Waschmaschine",
+        "price_cents": 120000,
+        "purchase_date": "2026-09-14",
+        "owner_hub_id": None,
+        "common": True,
+        "purchase_transaction_id": "t1",
+    }
+    family_budget.allowed_tokens["t1"] = {"tok-Other"}
+    return family_budget
+
+
+def test_preview_asset_without_its_booking(client, admin_headers, private_purchase, db):
+    response = _preview(client, admin_headers, "assets", "a3")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["transaction_id"] is None and body["asset_id"] == "a3" and body["receipts"] == []
+    assert body["amount_cents"] == 120000
+    # Links by the asset alone: a thing of the booking (not of this asset) isn't one of them
+    other = db.query(models.User).first()
+    db.add(models.Thing(name="Velo", created_by=other.id, budget_transaction_id="t1"))
+    db.commit()
+    assert _preview(client, admin_headers, "assets", "a3").json()["links"] == {"visible": [], "hidden": 0}
+
+
+def test_create_from_asset_without_its_booking(client, admin_headers, private_purchase, db):
+    response = _import(client, admin_headers, [{"name": "Waschmaschine"}], source="asset", key="a3")
+    assert response.status_code == 201, response.text
+    (thing,) = _things(db)
+    assert thing.budget_asset_id == "a3" and thing.budget_transaction_id is None and thing.attachments == []
+
+
+def test_asset_booking_down_fails(client, admin_headers, private_purchase, db, monkeypatch):
+    fake = budget.client.transport
+
+    def booking_down(url, headers):
+        if "/inventory/transactions/" in url:
+            raise budget.BudgetUnavailable("timeout")
+        return fake(url, headers)
+
+    monkeypatch.setattr(budget.client, "transport", booking_down)
+    assert _preview(client, admin_headers, "assets", "a3").status_code == 503
+    response = _import(client, admin_headers, [{"name": "Waschmaschine"}], source="asset", key="a3")
+    assert response.status_code == 503 and response.json()["detail"] == "budget_unavailable"
+    assert _things(db) == []

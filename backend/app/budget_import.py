@@ -82,7 +82,15 @@ def _fetch(token: str, source: str, key: str) -> _Purchase:
     asset = _read(lambda: budget.client.asset(token, key))
     # Its receipts are on the booking it was bought with, when there is one
     bought_with = asset.get("purchase_transaction_id")
-    transaction = _read(lambda: budget.client.transaction(token, str(bought_with))) if bought_with else None
+    transaction = None
+    if bought_with:
+        try:
+            transaction = budget.client.transaction(token, str(bought_with))
+        except budget.BudgetRefused:
+            # A common investment bought from the other parent's own account: the asset alone, without its receipts
+            transaction = None
+        except budget.BudgetUnavailable:
+            raise BudgetUnavailable("budget_unavailable") from None
     return _Purchase(source, key, transaction, asset)
 
 
@@ -191,7 +199,7 @@ def create(db: Session, viewer: Viewer, token: str, data: schemas.BudgetThingsIn
                     db, viewer, thing, models.AttachmentKind.RECEIPT, filename, content_type, content
                 )
                 stored.append(added.id)
-    except BaseException:
+    except Exception:
         _remove(db, made, stored)
         raise
     result = []
