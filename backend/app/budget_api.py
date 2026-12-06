@@ -24,7 +24,9 @@ def budget_links_of(
     if not transaction and not asset:
         raise api_error(422, "booking_required")
     visible, hidden = budget_links.lookup(db, viewer, transaction, asset)
-    return schemas.BudgetLinksOut(visible=[schemas.BudgetLinkThing(id=t.id, name=t.name) for t in visible], hidden=hidden)
+    return schemas.BudgetLinksOut(
+        visible=[schemas.BudgetLinkThing(id=t.id, name=t.name) for t in visible], hidden=hidden
+    )
 
 
 def _token(request: Request, viewer: auth.Viewer) -> str:

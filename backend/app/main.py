@@ -8,7 +8,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
-from . import attachments_api, bin as bin_rules, bin_api, budget_api, config, database, database_setup, hub, things_api, users_api
+from . import (
+    attachments_api,
+    bin as bin_rules,
+    bin_api,
+    budget_api,
+    config,
+    database,
+    database_setup,
+    hub,
+    things_api,
+    users_api,
+)
 from . import timeutil
 from .errors import Refused, detail
 

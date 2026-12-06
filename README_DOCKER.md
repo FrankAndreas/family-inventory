@@ -64,14 +64,15 @@ Without `HUB_URL` the backend refuses every login.
 
 Optional: parents at home can take things over from the family budget (FrankAndreas/family-budget-dashboard): a booking
 line or an investment becomes a thing with its price, purchase date and receipts, and a thing links back to its booking.
+Children with a Jugendlohn take over their own bookings too (not the link back, which is for parents).
 
 1. **`BUDGET_URL`** is how the *backend* reaches the budget, over the LAN (`http://<NAS_IP>:8081`); **`BUDGET_PUBLIC_URL`**
    is the budget's address in the *browser* (`https://budget.local.<domain>`), for the link from a thing to its
    booking. As with the hub, the first never leaves the NAS and the second must work in a browser.
-2. Both empty (the default): the connection is off, and no button or link is shown.
-3. The budget needs the opposite settings for its inventory button: **`INVENTORY_URL`** and
+2. Both are needed: if either is empty (the default), the connection is off, and no button or link is shown.
+3. The budget needs the opposite settings for its inventory button, again both: **`INVENTORY_URL`** and
    **`INVENTORY_PUBLIC_URL`** (see its README_DOCKER.md).
-4. The inventory asks the budget with the parent's own family login, so the budget decides what that person may see.
+4. The inventory asks the budget with the person's own family login, so the budget decides what that person may see.
    It only does so at home: from outside, prices, receipts and budget links are never shown.
 
 ### Where the data is
