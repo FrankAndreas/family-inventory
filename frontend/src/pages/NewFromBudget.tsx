@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../AuthContext';
 import VisibilityPicker from '../components/VisibilityPicker';
-import { draftFor, pickableLines, toImportBody, type BudgetPreview, type ThingDraft } from '../budgetImport';
+import { draftFor, listPath, pickableLines, toImportBody, type BudgetPreview, type ThingDraft } from '../budgetImport';
 import { formatPrice } from '../format';
 import { createFromBudget, fetchBudgetPreview } from '../things';
 import { defaultWarranty, parsePrice, visibilityChoices } from '../thingForm';
@@ -62,7 +62,9 @@ function FromBooking({ me, source, id }: { me: User; source: BudgetPreview['sour
         return () => {
             current = false;
         };
-    }, [source, id, me]);
+    // The person, not the object: a refreshed login (a new `me`, same person) must not reload and reset the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [source, id, me.id, me.role]);
 
     useEffect(() => {
         fetchUsers().then(setPeople).catch(() => {});
@@ -138,10 +140,7 @@ function FromBooking({ me, source, id }: { me: User; source: BudgetPreview['sour
             if (made.length === 1) {
                 navigate(`/sachen/${made[0].id}`);
             } else {
-                const filter = preview.transaction_id
-                    ? `budget_transaction=${encodeURIComponent(preview.transaction_id)}`
-                    : `budget_asset=${encodeURIComponent(preview.asset_id ?? preview.id)}`;
-                navigate(`/sachen?${filter}`);
+                navigate(listPath(preview));
             }
         } catch (err) {
             setError(errorMessage(err));

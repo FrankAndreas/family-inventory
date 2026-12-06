@@ -35,3 +35,33 @@ test('budget link from the thing', async ({ page, request }) => {
 
     await expect(page.getByRole('link', { name: /Booking in the budget/ })).toHaveAttribute('href', 'http://localhost:8141/?booking=t-velo');
 });
+
+// The budget's "view in inventory (n)" counts disposed things, so the list it opens shows them
+test('the list of a booking shows its disposed things', async ({ page, request }) => {
+    const parent = await newPerson(request);
+    await login(page, parent.name);
+
+    await page.goto('/neu?budget_transaction=t-velo');
+    await page.getByRole('checkbox', { name: /Kinder-Velo/ }).check();
+    await page.getByRole('button', { name: 'Create things' }).click();
+    await expect(page.getByRole('heading', { name: 'Kinder-Velo', level: 1 })).toBeVisible();
+    const mine = page.url();
+    // Other tests made things of the same booking: count them, don't assume one
+    const count = async (path: string) => {
+        await page.goto(path);
+        const text = await page.getByRole('status').filter({ hasText: /\d/ }).textContent();
+        return Number(text?.match(/\d+/)?.[0]);
+    };
+    const all = await count('/sachen?budget_transaction=t-velo');
+    const current = await count('/sachen?budget_transaction=t-velo&disposed=false');
+    await page.goto(mine);
+    await page.getByRole('button', { name: 'Dispose' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Dispose' }).click();
+    // The dialog closes once it is saved
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText(/Disposed of on/)).toBeVisible();
+
+    // The booking's list still shows it; with the filter set to "not disposed" it is gone
+    expect(await count('/sachen?budget_transaction=t-velo')).toBe(all);
+    expect(await count('/sachen?budget_transaction=t-velo&disposed=false')).toBe(current - 1);
+});

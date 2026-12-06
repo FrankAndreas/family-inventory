@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFor, pickableLines, toImportBody } from './budgetImport';
+import { defaultDisposed, draftFor, listPath, pickableLines, toImportBody } from './budgetImport';
 import type { Schemas } from './apiTypes';
 import type { User } from './types';
 
@@ -114,5 +114,27 @@ describe('toImportBody', () => {
         const p = preview({ amount_cents: null, items: [] });
         const body = toImportBody(p, [draftFor(p, null, parent)]);
         expect(body.things[0].price_cents).toBeUndefined();
+    });
+});
+
+describe('listPath', () => {
+    it('carries both ids when the preview knows both', () => {
+        expect(listPath(preview({ transaction_id: 't1', asset_id: 'a1' }))).toBe('/sachen?budget_transaction=t1&budget_asset=a1');
+    });
+    it('carries the one it has', () => {
+        expect(listPath(preview({ asset_id: null }))).toBe('/sachen?budget_transaction=t1');
+        expect(listPath(preview({ source: 'asset', id: 'a1', transaction_id: null, asset_id: 'a1' }))).toBe('/sachen?budget_asset=a1');
+    });
+    it('encodes ids', () => {
+        expect(listPath(preview({ transaction_id: 'a b&c', asset_id: null }))).toBe('/sachen?budget_transaction=a+b%26c');
+    });
+});
+
+describe('defaultDisposed', () => {
+    it('hides disposed things in the plain list', () => {
+        expect(defaultDisposed(false)).toBe('false');
+    });
+    it('shows them in the list of a booking, which counted them', () => {
+        expect(defaultDisposed(true)).toBe('all');
     });
 });

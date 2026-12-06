@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api';
 import ThingRow from '../components/ThingRow';
+import { defaultDisposed } from '../budgetImport';
 import { fetchThings, type DisposedFilter, type ThingFilter } from '../things';
 import type { Person, ThingSummary } from '../types';
 import { ERROR, FIELD, INPUT, PAGE } from '../ui';
@@ -16,11 +17,14 @@ export default function Things() {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
     const disposed = params.get('disposed');
+    const ofBooking = Boolean(params.get('budget_transaction') || params.get('budget_asset'));
+    // A booking's list shows disposed things too: the budget's count includes them
+    const fallback = defaultDisposed(ofBooking);
     const filter: ThingFilter = {
         q: params.get('q') ?? '',
         owner: params.get('owner') ?? '',
         warranty: params.get('warranty') === 'running' ? 'running' : '',
-        disposed: DISPOSED.find((d) => d === disposed) ?? 'false',
+        disposed: DISPOSED.find((d) => d === disposed) ?? fallback,
         budgetTransaction: params.get('budget_transaction') ?? '',
         budgetAsset: params.get('budget_asset') ?? '',
     };
@@ -52,7 +56,7 @@ export default function Things() {
     // Default values stay out of the address
     const change = (key: string, value: string) => {
         const next = new URLSearchParams(params);
-        if (value && !(key === 'disposed' && value === 'false')) next.set(key, value);
+        if (value && !(key === 'disposed' && value === fallback)) next.set(key, value);
         else next.delete(key);
         setParams(next, { replace: true });
     };
