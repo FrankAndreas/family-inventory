@@ -129,6 +129,7 @@ const en: typeof de = {
         setCover: 'Use as cover',
         someFailed_one: '{{count}} file could not be uploaded.',
         someFailed_other: '{{count}} files could not be uploaded.',
+        stillVisible: 'Until then the thing stays visible to the parents: choose "Owner only" again once the files are added.',
     },
     dispose: {
         button: 'Dispose',

@@ -127,6 +127,7 @@ const de = {
         setCover: 'Als Titelbild',
         someFailed_one: '{{count}} Datei konnte nicht hochgeladen werden.',
         someFailed_other: '{{count}} Dateien konnten nicht hochgeladen werden.',
+        stillVisible: 'Bis dahin sehen die Eltern die Sache: Wähle «Nur Besitzer» wieder, sobald die Dateien dran sind.',
     },
     dispose: {
         button: 'Entsorgen',

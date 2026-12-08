@@ -27,8 +27,9 @@ def _check_price(viewer: Viewer, changes: dict[str, Any], sees: bool, public_now
     """From outside never a price (spec); the switch is the parents'; and who doesn't see the price can't overwrite
     it, so a partial change by a child on a gift leaves price and who entered it as they were. `public_now`: the
     switch as stored (a new thing: off). A child sending the switch as it is changes nothing, so that is no reason
-    to refuse (the page's form sends the whole thing)."""
-    if not viewer.is_parent and changes.get("price_public", public_now) == public_now:
+    to refuse (the page's form sends the whole thing). From outside not even that: there the answer would tell the
+    stored switch, which outside answers hide (issue #3), and the page never sends it from outside."""
+    if not viewer.is_parent and not viewer.outside and changes.get("price_public", public_now) == public_now:
         changes.pop("price_public", None)
     sent = [key for key in PRICE_KEYS if key in changes]
     if not sent:
