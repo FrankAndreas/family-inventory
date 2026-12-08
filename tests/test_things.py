@@ -219,3 +219,14 @@ def test_name_is_required(client):
     assert client.post("/api/things", json={"name": "  "}, headers={**a, **CSRF}).status_code == 422
     thing = create_thing(client, a, name="Velo")
     assert _patch(client, a, thing, name=None).status_code == 422
+
+
+def test_outside_a_child_learns_nothing_from_the_price_switch(client):
+    # Issue #3: the switch as stored was dropped as a no-op even from outside, so 200 or 403 told whether it was on
+    a, c = login(client), add_person("Kim")
+    kim_id = _id(client, c)
+    off = create_thing(client, a, name="Velo", owner_id=kim_id)
+    on = create_thing(client, a, name="Helm", owner_id=kim_id, price_public=True)
+    for thing in (off, on):
+        for value in (True, False):
+            _refused(_patch(client, outside("Kim", **CSRF), thing, price_public=value), 403, "not_from_outside")

@@ -108,7 +108,11 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
                 navigate(goesOutOfSight ? '/sachen' : `/sachen/${original.id}`);
                 return;
             }
-            const made = await createThing(toNew(form, showPrice, isParent));
+            // Files for someone else's owner-only thing: made visible to the parents first, so the files can still
+            // be added, and only then made the owner's (issue #2)
+            const hideAfter = goesOutOfSight && pending.length > 0;
+            const first = hideAfter ? { ...form, visibility: 'PARENTS' as const } : form;
+            const made = await createThing(toNew(first, showPrice, isParent));
             let failed = 0;
             let lastError = '';
             for (const { file, kind } of pending) {
@@ -119,13 +123,16 @@ function ThingFormView({ me, original, onReload }: { me: User; original: Thing |
                     lastError = errorMessage(err);
                 }
             }
-            if (goesOutOfSight) {
+            if (hideAfter && !failed) await updateThing(made.id, { visibility: 'ONLY_ME' });
+            if (goesOutOfSight && !failed) {
                 navigate('/sachen');
             } else if (failed) {
-                // The thing exists now: go on to its edit page, where the files can be added again
+                // The thing exists now: go on to its edit page, where the files can be added again. Someone else's
+                // owner-only thing stays visible to the parents until then
+                const still = hideAfter ? ` ${t('attach.stillVisible')}` : '';
                 navigate(`/sachen/${made.id}/bearbeiten`, {
                     replace: true,
-                    state: { error: `${t('attach.someFailed', { count: failed })} ${lastError}` },
+                    state: { error: `${t('attach.someFailed', { count: failed })} ${lastError}${still}` },
                 });
             } else {
                 navigate(`/sachen/${made.id}`);

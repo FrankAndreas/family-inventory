@@ -91,3 +91,34 @@ test('a parent making a child\'s thing owner only is warned and sent to the list
     await expect(page.getByRole('heading', { name: 'Things', level: 1 })).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+// Issue #2: a new "Owner only" thing for someone else, with files picked in the same step. Before, the thing was
+// made first, the parent no longer saw it, and every upload was lost without a word
+test('a parent adds an owner-only thing for a child with a manual, and the manual is there', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const child = await newPerson(request, 'CHILD');
+    const me = await call(request, child, 'GET', '/me');
+    const name = uniqueName('Tagebuch ');
+    const manual = { ...PDF, name: `${uniqueName('anleitung')}.pdf` };
+
+    const errors = await login(page, parent.name);
+    await page.getByRole('link', { name: 'Add a new thing' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('combobox', { name: 'Owner' }).selectOption(String(me.id));
+    await page.getByRole('combobox', { name: /^Visible to/ }).selectOption('ONLY_ME');
+    await page.getByLabel('Kind').selectOption('MANUAL');
+    await page.getByLabel('Choose a file').setInputFiles(manual);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(/\/sachen$/);
+    expect(errors).toEqual([]);
+
+    // Only the child sees it, with the manual
+    const mine = await call(request, child, 'GET', `/things?q=${encodeURIComponent(name)}`);
+    const items = mine.items ?? mine;
+    expect(items).toHaveLength(1);
+    const thing = await call(request, child, 'GET', `/things/${items[0].id}`);
+    expect(thing.visibility).toBe('ONLY_ME');
+    expect(thing.attachments.map((a: { name?: string; filename?: string }) => a.filename ?? a.name)).toEqual([manual.name]);
+    const theirs = await call(request, parent, 'GET', `/things?q=${encodeURIComponent(name)}`);
+    expect(theirs.items ?? theirs).toHaveLength(0);
+});
