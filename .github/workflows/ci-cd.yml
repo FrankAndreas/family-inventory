@@ -18,6 +18,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # An image that fails to build doesn't hold up the others
+      fail-fast: false
       matrix:
         include:
           # Registry paths must be lowercase; change these if the repository moves

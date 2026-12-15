@@ -156,8 +156,12 @@ sudo docker tag ghcr.io/frankandreas/family-inventory/frontend:previous ghcr.io/
 
 # 2. Restore the database from the backup taken right before the update
 #    (the new version may have changed it). Changes made since the update are lost.
+#    The backup is unpacked next to the database and replaces it only if it is whole: after an
+#    error from gunzip the database is as it was; take an older backup then.
 sudo docker stop inventory-backend
-sudo sh -c 'gunzip -c db-backups/inventory-YYYYMMDD-HHMMSS.sqlite.gz > data/inventory.db'
+sudo sh -c 'gunzip -c db-backups/inventory-YYYYMMDD-HHMMSS.sqlite.gz > data/restored.db &&
+    chown --reference=data/inventory.db data/restored.db &&
+    mv data/restored.db data/inventory.db'
 
 # 3. Start the previous version
 sudo docker-compose up -d backend frontend
@@ -226,4 +230,5 @@ What you may notice with Go:
 - A change in the family hub (a name, a language) may show one page load later: nobody waits for the hub's routine check.
 
 "Rolling back an update" above works the same while Go is in use, with `backend-go` instead of `backend` in the image
-names of step 1 (the container is still called `inventory-backend`).
+names of step 1 (the container is still called `inventory-backend`), but only once an update of the Go backend has been
+installed: before that there is no `backend-go:previous`. Until then, go back to Python instead.
