@@ -47,13 +47,29 @@ LOG_FILE="$LOG_DIR/update.log"
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG_FILE"; }
 fail() { log "FAILED: $*"; exit 1; }
 
-# Only one run at a time (mkdir is atomic; flock isn't available everywhere)
+# A backup in progress: not named like a finished one (inventory-*.gz), so one
+# that was cut off is never kept or restored as a backup
+PARTIAL="$BACKUP_DIR/.partial"
+
+# Only one run at a time (mkdir is atomic; flock isn't available everywhere).
+# A run that was killed (e.g. by a shutdown) leaves its lock: it counts only while
+# the process that made it is still this script
 LOCK_DIR="$APP_DIR/.update.lock"
+lock_is_stale() {
+    local pid
+    pid=$(cat "$LOCK_DIR/pid" 2>/dev/null)
+    [ -n "$pid" ] && ! grep -qaF "$(basename "$0")" "/proc/$pid/cmdline" 2>/dev/null
+}
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-    log "Another update is running (remove $LOCK_DIR if it is stale)"
-    exit 1
+    if lock_is_stale; then
+        log "Taking over the lock of an update that was cut off"
+    else
+        log "Another update is running (remove $LOCK_DIR if it is stale)"
+        exit 1
+    fi
 fi
-trap 'rmdir "$LOCK_DIR"' EXIT
+echo $$ > "$LOCK_DIR/pid"
+trap 'rm -f "$PARTIAL" "$LOCK_DIR/pid"; rmdir "$LOCK_DIR"' EXIT
 
 compose_file=""
 for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
@@ -89,8 +105,18 @@ if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
 fi
 compose() { "${COMPOSE[@]}" "$@"; }
 
-# Container of a service, running or stopped
-container_of() { compose ps -a -q "$1" 2>/dev/null | head -n1; }
+# Container of a service, running or stopped; not a one-off container ("compose
+# run") that a backup cut off has left behind
+container_of() {
+    local ids id
+    ids=$(compose ps -a -q "$1" 2>/dev/null) || return 1
+    for id in $ids; do
+        [ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.oneoff" }}' "$id" 2>/dev/null)" = True ] && continue
+        echo "$id"
+        return 0
+    done
+    return 0
+}
 
 # Wait up to $HEALTH_TIMEOUT seconds for the backend's Docker healthcheck;
 # leaves the last status in $status
@@ -136,19 +162,24 @@ if [ -z "$changed" ] && [ "$FORCE" -eq 0 ]; then
 fi
 log "Updating:${changed:- (forced)}"
 
+# Runs "sh -c <arguments>" in the running backend, or in a one-off backend
+# container if there is none, or it is stopped or keeps restarting (a container
+# between two starts takes no commands)
+backend_sh() {
+    local runner=(run --rm --no-deps -T --entrypoint sh backend)
+    [ -n "$backend_cid" ] && [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ] \
+        && runner=(exec -T backend sh)
+    compose "${runner[@]}" -c "$@"
+}
+
 # Back up the database first: a new version may change it when it starts.
 # Writes the backup to stdout, using SQLite's online-backup API (a consistent
-# copy even while the backend is writing), through the running backend or a
-# one-off backend container if it is stopped or keeps restarting (a container
-# between two starts takes no commands). The Go backend (README_DOCKER.md,
+# copy even while the backend is writing). The Go backend (README_DOCKER.md,
 # "Trying the Go backend") has no Python: its own "inventory backup -" does the
 # same. The container's sh looks which of the two it has (both have sh).
 backup_sqlite() {
-    local runner=(exec -T backend sh)
-    [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ] \
-        || runner=(run --rm --no-deps -T --entrypoint sh backend)
     # shellcheck disable=SC2016  # $0 (the Python code) is expanded by the container's sh
-    compose "${runner[@]}" -c 'if command -v inventory >/dev/null 2>&1; then exec inventory backup -; else exec python -c "$0"; fi' '
+    backend_sh 'if command -v inventory >/dev/null 2>&1; then exec inventory backup -; else exec python -c "$0"; fi' '
 import os, sqlite3, sys, tempfile
 path = os.environ["DATABASE_URL"].split("sqlite:///", 1)[1]
 tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
@@ -166,26 +197,37 @@ os.unlink(tmp.name)
 
 # True if the file is a whole backup of a database with content: the Go backend
 # makes a valid copy of an empty file, too. Both backends' databases have the
-# table alembic_version. (grep -c reads to the end, so gzip checks the whole file)
+# table alembic_version
 backup_is_good() {
-    [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
-        && gzip -dc "$1" | grep -ac alembic_version >/dev/null
+    gzip -t "$1" && [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
+        && [ "$(gzip -dc "$1" | grep -ac alembic_version)" -gt 0 ]
 }
 
 backend_cid=$(container_of backend) || fail "cannot look up the backend container, not updating"
-if [ -z "$backend_cid" ]; then
-    log "No database to back up yet (no backend container yet)"
-else
+if [ -n "$backend_cid" ]; then
     database_url=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$backend_cid" \
         | sed -n 's/^DATABASE_URL=//p' | head -n1)
-    case "$database_url" in
-        sqlite:///*) ;;
-        *) fail "the backend's DATABASE_URL is not a sqlite:/// URL, so its database can't be backed up; not updating" ;;
-    esac
+    has_database=yes
+else
+    # A first installation, or a database whose container was removed ("docker-compose down")
+    # shellcheck disable=SC2016  # expanded by the container's sh
+    answer=$(backend_sh 'if [ -e "${DATABASE_URL#sqlite:///}" ]; then echo "yes $DATABASE_URL"; else echo "no $DATABASE_URL"; fi' \
+        2>>"$LOG_FILE") || fail "cannot look for a database, not updating (reason in $LOG_FILE)"
+    has_database=${answer%% *}
+    database_url=${answer#* }
+fi
+case "$database_url" in
+    sqlite:///*) ;;
+    *) fail "the backend's DATABASE_URL is not a sqlite:/// URL, so its database can't be backed up; not updating" ;;
+esac
+if [ "$has_database" = no ]; then
+    log "No database to back up yet (first installation)"
+else
     backup="$BACKUP_DIR/inventory-$(date '+%Y%m%d-%H%M%S').sqlite.gz"
-    if ! backup_sqlite | gzip > "$backup" || ! backup_is_good "$backup"; then
-        rm -f "$backup"
-        fail "database backup failed, not updating"
+    # Removed first: the rest of a run that was killed may still be writing to it
+    rm -f "$PARTIAL"
+    if ! { backup_sqlite | gzip > "$PARTIAL" && backup_is_good "$PARTIAL" && mv "$PARTIAL" "$backup"; } 2>>"$LOG_FILE"; then
+        fail "database backup failed, not updating (reason in $LOG_FILE)"
     fi
     log "Database backup: $backup"
     # Delete a backup only if it is beyond the newest $BACKUP_KEEP and older than $BACKUP_MIN_DAYS days
