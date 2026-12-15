@@ -8,6 +8,8 @@ package q
 import (
 	"context"
 	"strings"
+
+	"github.com/frankandreas/family-inventory/backend/internal/db"
 )
 
 const attachmentByID = `-- name: AttachmentByID :one
@@ -30,6 +32,20 @@ func (q *Queries) AttachmentByID(ctx context.Context, id string) (Attachment, er
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const attachmentToBin = `-- name: AttachmentToBin :exec
+UPDATE attachments SET deleted_at = ? WHERE id = ?
+`
+
+type AttachmentToBinParams struct {
+	DeletedAt db.NullTime
+	ID        string
+}
+
+func (q *Queries) AttachmentToBin(ctx context.Context, arg AttachmentToBinParams) error {
+	_, err := q.db.ExecContext(ctx, attachmentToBin, arg.DeletedAt, arg.ID)
+	return err
 }
 
 const attachmentsOfThings = `-- name: AttachmentsOfThings :many
@@ -78,4 +94,53 @@ func (q *Queries) AttachmentsOfThings(ctx context.Context, thingIds []string) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const insertAttachment = `-- name: InsertAttachment :exec
+INSERT INTO attachments (id, thing_id, kind, filename, content_type, size, has_thumbnail, uploaded_by, created_at, deleted_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertAttachmentParams struct {
+	ID           string
+	ThingID      string
+	Kind         string
+	Filename     string
+	ContentType  string
+	Size         int64
+	HasThumbnail bool
+	UploadedBy   int64
+	CreatedAt    db.Time
+	DeletedAt    db.NullTime
+}
+
+// Every column, in the table's order: the parameters are a q.Attachment.
+func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentParams) error {
+	_, err := q.db.ExecContext(ctx, insertAttachment,
+		arg.ID,
+		arg.ThingID,
+		arg.Kind,
+		arg.Filename,
+		arg.ContentType,
+		arg.Size,
+		arg.HasThumbnail,
+		arg.UploadedBy,
+		arg.CreatedAt,
+		arg.DeletedAt,
+	)
+	return err
+}
+
+const setAttachmentKind = `-- name: SetAttachmentKind :exec
+UPDATE attachments SET kind = ? WHERE id = ?
+`
+
+type SetAttachmentKindParams struct {
+	Kind string
+	ID   string
+}
+
+func (q *Queries) SetAttachmentKind(ctx context.Context, arg SetAttachmentKindParams) error {
+	_, err := q.db.ExecContext(ctx, setAttachmentKind, arg.Kind, arg.ID)
+	return err
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"github.com/frankandreas/family-inventory/backend/internal/apierr"
+	"github.com/frankandreas/family-inventory/backend/internal/attachments"
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 	"github.com/frankandreas/family-inventory/backend/internal/db/q"
@@ -171,7 +172,14 @@ func Dispose(
 	if !visibility.CanChange(v, t) {
 		return forbidden("parents_only")
 	}
-	// TODO: removeFiles has no effect yet, it comes with the files (Task 8)
+	for _, a := range t.Attachments {
+		if !removeFiles || a.DeletedAt.Valid || a.Kind != "PHOTO" && a.Kind != "MANUAL" {
+			continue
+		}
+		if err := attachments.ToBin(ctx, tx, a, t, now); err != nil {
+			return err
+		}
+	}
 	return q.New(tx).DisposeThing(ctx, q.DisposeThingParams{
 		DisposedOn: db.NullDate{V: on, Valid: true}, UpdatedAt: now, ID: t.ID,
 	})

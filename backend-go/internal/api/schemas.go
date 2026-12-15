@@ -49,6 +49,8 @@ func init() {
 	huma.ValidateStrictCasing = true
 }
 
+var attachmentKinds = []string{"PHOTO", "MANUAL", "RECEIPT", "WARRANTY", "OTHER"}
+
 // Enums with a component of their own in the document (the others are written out in the field, `enum:"…"`).
 
 type (
@@ -66,7 +68,7 @@ func (Visibility) Schema(r huma.Registry) *huma.Schema {
 }
 
 func (AttachmentKind) Schema(r huma.Registry) *huma.Schema {
-	return enumSchema(r, "AttachmentKind", "PHOTO", "MANUAL", "RECEIPT", "WARRANTY", "OTHER")
+	return enumSchema(r, "AttachmentKind", attachmentKinds...)
 }
 
 func enumSchema(r huma.Registry, name string, values ...string) *huma.Schema {
@@ -420,10 +422,8 @@ type BudgetThingsOut struct {
 // documented lists the types whose routes are not here yet (with those inside them), so the whole API's types can be held
 // against the frontend's. A type leaves the list with its route.
 var documented = []reflect.Type{
-	reflect.TypeFor[AttachmentPatch](),
-	reflect.TypeFor[Body_add_attachment_api_things__thing_id__attachments_post](), reflect.TypeFor[BinOut](),
-	reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](), reflect.TypeFor[BudgetThingsIn](),
-	reflect.TypeFor[BudgetThingsOut](),
+	reflect.TypeFor[BinOut](), reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](),
+	reflect.TypeFor[BudgetThingsIn](), reflect.TypeFor[BudgetThingsOut](),
 }
 
 // registerSchemas brings the documented types into the document. Huma leaves out a schema that nothing in the document

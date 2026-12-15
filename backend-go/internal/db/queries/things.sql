@@ -41,3 +41,6 @@ DELETE FROM thing_fields WHERE thing_id = ?;
 
 -- name: InsertThingField :exec
 INSERT INTO thing_fields (thing_id, position, label, value) VALUES (?, ?, ?, ?);
+
+-- name: ClearCover :exec
+UPDATE things SET cover_id = NULL, updated_at = ? WHERE id = ?;

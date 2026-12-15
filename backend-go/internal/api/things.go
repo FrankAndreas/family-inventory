@@ -27,6 +27,8 @@ const recentThings = 6
 
 type thingOutput struct{ Body ThingOut }
 
+// listThingsInput is the list's filters. One sent empty ("?owner=") deliberately counts as not sent: Python answers it
+// with an empty list or a 422, but the page never sends it, and nothing hidden shows.
 type listThingsInput struct {
 	Q string `query:"q" default:""`
 	// A person's id, or "household"
