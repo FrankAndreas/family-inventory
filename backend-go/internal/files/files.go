@@ -95,20 +95,47 @@ func (p Prepared) Write(id string) error {
 	return nil
 }
 
-// write puts the data under another name first: a request at the same moment never gets half a file.
+// write puts the data under another name first: a request at the same moment never gets half a file. It returns when the
+// file is on the disk itself, under its name: the row is written after it, and a power cut must not leave a row whose
+// file is empty or missing.
 func write(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	folder := filepath.Dir(path)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return fmt.Errorf("files: %w", err)
 	}
 	partial := path + "." + ids.New() + ".part"
-	err := os.WriteFile(partial, data, 0o644)
+	err := writeSynced(partial, data)
 	if err == nil {
 		err = os.Rename(partial, path)
 	}
 	if err != nil {
 		return errors.Join(fmt.Errorf("files: %w", err), remove(partial))
 	}
+	if err := syncFolder(folder); err != nil {
+		return errors.Join(fmt.Errorf("files: %w", err), remove(path))
+	}
 	return nil
+}
+
+func writeSynced(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	if err == nil {
+		err = file.Sync()
+	}
+	return errors.Join(err, file.Close())
+}
+
+// syncFolder puts the folder's names on the disk: a rename is only certain after it.
+func syncFolder(path string) error {
+	folder, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(folder.Sync(), folder.Close())
 }
 
 // Path is where the attachment's file is. Only a uuid becomes a path, so no value can point outside the folder.

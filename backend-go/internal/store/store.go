@@ -73,7 +73,7 @@ func OfAttachment(ctx context.Context, tx q.DBTX, id string) (*q.Attachment, *Th
 
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back when it returns an error or panics (the
 // panic goes on). There is one database connection: inside fn use the tx, never the *sql.DB, which would wait for
-// the connection the transaction holds.
+// the connection the transaction holds. When ctx ends before the commit, the error is ctx's.
 func InTx(ctx context.Context, conn *sql.DB, fn func(tx *sql.Tx) error) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
@@ -89,7 +89,12 @@ func InTx(ctx context.Context, conn *sql.DB, fn func(tx *sql.Tx) error) error {
 		return err
 	}
 	done = true
-	return tx.Commit()
+	err = tx.Commit()
+	if errors.Is(err, sql.ErrTxDone) && ctx.Err() != nil {
+		// database/sql has rolled back already because ctx ended, and says only that the transaction is over
+		return ctx.Err()
+	}
+	return err
 }
 
 // IsReceipt tells the receipts (RECEIPT, WARRANTY) from the other kinds of file: they follow the price's rule.

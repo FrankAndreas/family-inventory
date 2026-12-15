@@ -226,7 +226,10 @@ func (w *World) Do(method, path string, body any, headers ...Headers) *Response 
 }
 
 func (w *World) send(method, path string, body io.Reader, headers []Headers) *Response {
-	w.t.Helper()
+	return w.Serve(newRequest(method, path, body, headers))
+}
+
+func newRequest(method, path string, body io.Reader, headers []Headers) *http.Request {
 	req := httptest.NewRequest(method, path, body)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -236,6 +239,11 @@ func (w *World) send(method, path string, body io.Reader, headers []Headers) *Re
 			req.Header.Set(k, v)
 		}
 	}
+	return req
+}
+
+// Serve is the handler's answer to the request. It never ends the test, so it may run in a goroutine.
+func (w *World) Serve(req *http.Request) *Response {
 	rec := httptest.NewRecorder()
 	w.Handler.ServeHTTP(rec, req)
 	return &Response{t: w.t, Status: rec.Code, Header: rec.Header(), Body: rec.Body.Bytes()}

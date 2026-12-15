@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
@@ -296,4 +297,33 @@ func TestInTxRollsBackOnAPanicAndLetsItGoOn(t *testing.T) {
 	}
 	// The one connection is free again (a transaction left open would block this)
 	thing(t, conn, "y", nil, "ALL", "2026-02-01 10:00:00.000000", "")
+}
+
+// A client may leave between the last query and the commit: that is its going away, not a fault of the database.
+func TestInTxSaysTheContextEndedWhenItEndsAtTheCommit(t *testing.T) {
+	conn := migrated(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := store.InTx(ctx, conn, func(tx *sql.Tx) error {
+		thing(t, tx, "x", nil, "ALL", "2026-02-01 10:00:00.000000", "")
+		cancel()
+		// database/sql rolls back in a goroutine of its own: the commit comes after it
+		for {
+			if _, err := tx.Exec("SELECT 1"); errors.Is(err, sql.ErrTxDone) {
+				return nil
+			}
+			time.Sleep(time.Millisecond)
+		}
+	})
+	if !errors.Is(err, context.Canceled) || named(t, conn, "x") != "" {
+		t.Errorf("InTx = %v, thing stored: %v; want context canceled, false", err, named(t, conn, "x") != "")
+	}
+}
+
+// A transaction ended inside fn, with nobody gone, stays the error it is.
+func TestInTxKeepsErrTxDoneWhileTheContextLives(t *testing.T) {
+	err := store.InTx(context.Background(), migrated(t), func(tx *sql.Tx) error { return tx.Rollback() })
+	if !errors.Is(err, sql.ErrTxDone) {
+		t.Errorf("InTx = %v; want %v", err, sql.ErrTxDone)
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/png"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -673,6 +674,30 @@ func TestAPdfCanBeReadInParts(t *testing.T) {
 	wantFileHeaders(t, got)
 }
 
+// Asking only whether a receipt changed, or for a part of it, tells no more than asking for it.
+func TestAHiddenReceiptIs404AlsoToAConditionalRequest(t *testing.T) {
+	w := apitest.New(t)
+	a, c := w.Login(admin), w.AddPerson("Kim", "")
+	receipt := w.Upload(a, w.CreateThing(a, fields{"name": "Velo", "owner_id": idOf(w, c)}), "RECEIPT", true)
+	got := w.Get(filePath(receipt), a)
+	wantStatus(t, got, http.StatusOK)
+	modified := got.Header.Get("Last-Modified")
+	if modified == "" {
+		t.Fatal("no Last-Modified")
+	}
+	for _, q := range []struct {
+		headers apitest.Headers
+		parent  int
+	}{
+		{apitest.Headers{"If-Modified-Since": modified}, http.StatusNotModified},
+		{apitest.Headers{"Range": "bytes=0-4"}, http.StatusPartialContent},
+	} {
+		wantError(t, w.Get(filePath(receipt), apitest.Outside(admin), q.headers), 404, "attachment_not_found")
+		wantError(t, w.Get(filePath(receipt), c, q.headers), 404, "attachment_not_found")
+		wantStatus(t, w.Get(filePath(receipt), a, q.headers), q.parent)
+	}
+}
+
 // Pillow trips over this JPEG's EXIF and Python refused it; here it is stored.
 func TestAPhotoWithDamagedExifIsStored(t *testing.T) {
 	w := apitest.New(t)
@@ -695,12 +720,11 @@ func whilePreparing(
 		<-release
 	})
 	defer restore()
+	req := w.FileRequest(headers, thing, "PHOTO", apitest.File{
+		Name: "x.jpg", ContentType: "image/jpeg", Data: apitest.JPEG(40, 20),
+	})
 	answer := make(chan *apitest.Response, 1)
-	go func() {
-		answer <- w.SendFile(headers, thing, "PHOTO", apitest.File{
-			Name: "x.jpg", ContentType: "image/jpeg", Data: apitest.JPEG(40, 20),
-		})
-	}()
+	go func() { answer <- w.Serve(req) }()
 	select {
 	case <-entered:
 		meanwhile()
@@ -716,20 +740,52 @@ func TestOthersAreAnsweredWhileAPictureIsProcessed(t *testing.T) {
 	w := apitest.New(t)
 	a := w.Login(admin)
 	thing := w.CreateThing(a, fields{"name": "Velo"})
-	r := whilePreparing(t, w, a, thing, func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/things", nil)
-		for k, v := range a {
-			req.Header.Set(k, v)
-		}
-		rec := httptest.NewRecorder()
-		w.Handler.ServeHTTP(rec, req) // waiting for the connection ends with the context
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Velo") {
-			t.Errorf("meanwhile: %d %s", rec.Code, rec.Body)
-		}
-	})
+	r := whilePreparing(t, w, a, thing, func() { wantListedMeanwhile(t, w, a, "Velo") })
 	wantStatus(t, r, http.StatusCreated)
+}
+
+// wantListedMeanwhile: the list is answered, with the thing of the name, while something else is going on.
+func wantListedMeanwhile(t *testing.T, w *apitest.World, headers apitest.Headers, name string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/things", nil)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	r := w.Serve(req) // waiting for the connection ends with the context
+	if r.Status != http.StatusOK || !strings.Contains(string(r.Body), name) {
+		t.Errorf("meanwhile: %d %s", r.Status, r.Body)
+	}
+}
+
+// A phone on a slow line sends its file for minutes.
+func TestOthersAreAnsweredWhileAnUploadArrives(t *testing.T) {
+	w := apitest.New(t)
+	a := w.Login(admin)
+	thing := w.CreateThing(a, fields{"name": "Velo"})
+	body, phone := io.Pipe()
+	req := apitest.FormRequest(a, thing, "multipart/form-data; boundary=B", body)
+	answer := make(chan *apitest.Response, 1)
+	go func() {
+		r := w.Serve(req)
+		body.Close() // a handler that stopped reading must not block the phone for ever
+		answer <- r
+	}()
+	whole := form(strings.Replace(filePart(`; filename="x.pdf"`), "%%EOF", strings.Repeat("\x00", 1024*1024)+"%%EOF", 1),
+		kindPart("MANUAL"))
+	// A write returns when all of it was read. Half a MiB is more than any buffer: the handler is inside the file, past
+	// its first questions to the database
+	half := len(whole) / 2
+	if _, err := phone.Write(whole[:half]); err != nil {
+		t.Fatal(err)
+	}
+	wantListedMeanwhile(t, w, a, "Velo")
+	if _, err := phone.Write(whole[half:]); err != nil {
+		t.Fatal(err)
+	}
+	phone.Close()
+	wantStatus(t, <-answer, http.StatusCreated)
 }
 
 func TestAFailedInsertLeavesNoFile(t *testing.T) {
