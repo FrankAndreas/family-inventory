@@ -83,7 +83,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		deps.Auth.People.Now = deps.Now
 	}
 	if deps.Purger == nil {
-		deps.Purger = &bin.Purger{DB: deps.DB, InBackground: true}
+		deps.Purger = bin.NewPurger(deps.DB)
 	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: humago.New(mux, newConfig())}

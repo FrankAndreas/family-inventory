@@ -58,14 +58,3 @@ func (s *server) registerBin() {
 		})
 	})
 }
-
-// purgeBin removes what has been in the bin for too long, if that is due: beside the request, which neither waits for it
-// nor ends it.
-func (s *server) purgeBin(ctx context.Context) {
-	ctx, now := context.WithoutCancel(ctx), s.now()
-	if s.Purger.InBackground {
-		go s.Purger.IfDue(ctx, now)
-		return
-	}
-	s.Purger.IfDue(ctx, now)
-}

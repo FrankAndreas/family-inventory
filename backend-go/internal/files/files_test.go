@@ -84,6 +84,18 @@ func TestWriteAndRemove(t *testing.T) {
 	}
 }
 
+func TestWriteMakesTheFoldersThatAreMissing(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DATA_DIR", filepath.Join(dir, "new", "data"))
+	id := ids.New()
+	if err := (files.Prepared{Content: []byte("content"), Thumb: []byte("thumb")}).Write(id); err != nil {
+		t.Fatal(err)
+	}
+	if got := everything(t, filepath.Join(dir, "new", "data")); len(got) != 2 {
+		t.Errorf("written: %v, want the file and its thumbnail", got)
+	}
+}
+
 func TestAFailedWriteLeavesNothing(t *testing.T) {
 	p := files.Prepared{Content: []byte("content"), Thumb: []byte("thumb"), ContentType: "image/jpeg"}
 	id := ids.New()

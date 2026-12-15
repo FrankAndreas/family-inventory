@@ -5,10 +5,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,8 +22,10 @@ import (
 	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-inventory/backend/internal/api"
+	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/bin"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
+	"github.com/frankandreas/family-inventory/backend/internal/people"
 )
 
 func main() {
@@ -60,40 +64,69 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
-	purger, err := start(conn)
-	if err != nil {
+	defer conn.Close() // for a start that fails; app.serve closes it itself
+	purger := bin.NewPurger(conn)
+	if err := start(conn, purger); err != nil {
 		return err
 	}
 	client := &hub.Client{DefaultAppKey: "inventory"}
 	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           api.New(api.Deps{DB: conn, Hub: client, Purger: purger}),
-		ReadHeaderTimeout: 10 * time.Second,
+	logins := auth.New(conn, client, nil)
+	a := &app{
+		conn: conn, purger: purger, people: logins.People,
+		handler: api.New(api.Deps{DB: conn, Hub: client, Auth: logins, Purger: purger}),
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdown)
-	}()
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
 		return err
 	}
+	return a.serve(ctx, listener, stopWithin)
+}
+
+// start readies the database: its schema, and the bin's first purge, which the start doesn't wait for.
+func start(conn *sql.DB, purger *bin.Purger) error {
+	if err := db.Setup(conn); err != nil {
+		return err
+	}
+	purger.IfDue(context.Background(), db.Time{Time: time.Now()})
 	return nil
 }
 
-// start readies the database: its schema, and the bin's first purge. The purger goes on with the start page.
-func start(conn *sql.DB) (*bin.Purger, error) {
-	if err := db.Setup(conn); err != nil {
-		return nil, err
+// stopWithin is how long stopping may take in all: Docker kills the app 10 seconds after the stop signal.
+const stopWithin = 8 * time.Second
+
+// app is the running app: the handler, and what works beside its requests.
+type app struct {
+	conn    *sql.DB
+	purger  *bin.Purger
+	people  *people.People
+	handler http.Handler
+}
+
+// serve answers the listener's requests until ctx ends. Then it takes no more, lets those running and the work beside
+// them finish, all together within grace, and closes the database last.
+func (a *app) serve(ctx context.Context, listener net.Listener, grace time.Duration) error {
+	srv := &http.Server{Handler: a.handler, ReadHeaderTimeout: 10 * time.Second}
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(listener) }()
+	var failed error
+	select {
+	case failed = <-served:
+	case <-ctx.Done():
 	}
-	purger := &bin.Purger{DB: conn, InBackground: true}
-	purger.IfDue(context.Background(), db.Time{Time: time.Now()})
-	return purger, nil
+	stopping, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if err := srv.Shutdown(stopping); err != nil {
+		slog.Warn("Requests were still running at the stop and are cut off", "error", err)
+		srv.Close()
+	}
+	if !a.purger.Wait(stopping) {
+		slog.Warn("The purge of the bin was still running at the stop")
+	}
+	a.people.WaitForRunning(stopping, grace)
+	return errors.Join(failed, a.conn.Close())
 }
 
 // databaseURL is as the Python backend's database.py: unset means the default, an empty value is taken as it is.
