@@ -17,6 +17,7 @@ import (
 
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/bin"
+	"github.com/frankandreas/family-inventory/backend/internal/budget"
 	"github.com/frankandreas/family-inventory/backend/internal/config"
 )
 
@@ -27,6 +28,8 @@ type Deps struct {
 	Hub *hub.Client
 	// Auth resolves the logins and owns the people refresh (nil: a new one for DB and Hub).
 	Auth *auth.Auth
+	// Budget is the family budget as the inventory reads it (nil: over HTTP).
+	Budget *budget.Client
 	// Purger empties the bin of what is in it for too long (nil: a new one for DB, in the background).
 	Purger *bin.Purger
 	// Now is the clock of the inventory's rules (nil: the real one); tests fix it.
@@ -39,8 +42,8 @@ type server struct {
 }
 
 type healthOutput struct {
-	// A plain object, as FastAPI documents it (no schema of its own)
-	Body map[string]string
+	// Any JSON in the document, as FastAPI documents a route without a response model
+	Body any
 }
 
 // loggedIn registers an operation behind the hub login (and the change header of a cookie login). Every /api route
@@ -82,6 +85,9 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 		deps.Auth.People.Now = deps.Now
 	}
+	if deps.Budget == nil {
+		deps.Budget = &budget.Client{}
+	}
 	if deps.Purger == nil {
 		deps.Purger = bin.NewPurger(deps.DB)
 	}
@@ -103,7 +109,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	s.registerThings()
 	s.registerAttachments()
 	s.registerBin()
-	registerSchemas(s.api.OpenAPI())
+	s.registerBudget()
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }

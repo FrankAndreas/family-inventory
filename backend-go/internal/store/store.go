@@ -52,6 +52,17 @@ func Visible(ctx context.Context, tx q.DBTX, v auth.Viewer, deleted bool) ([]*Th
 	return load(ctx, queries, rows)
 }
 
+// OfPurchase is the things bought with the booking or the investment of the budget (empty: none), outside the bin, also
+// those the viewer doesn't see: budgetimport.Lookup only counts them.
+func OfPurchase(ctx context.Context, tx q.DBTX, transaction, asset string) ([]*Thing, error) {
+	queries := q.New(tx)
+	rows, err := queries.ThingsOfPurchase(ctx, q.ThingsOfPurchaseParams{TransactionID: transaction, AssetID: asset})
+	if err != nil {
+		return nil, err
+	}
+	return load(ctx, queries, rows)
+}
+
 // OfAttachment is the attachment of the id and its thing; nil, nil when there is none.
 func OfAttachment(ctx context.Context, tx q.DBTX, id string) (*q.Attachment, *Thing, error) {
 	a, err := q.New(tx).AttachmentByID(ctx, id)

@@ -5,6 +5,7 @@ package api
 import (
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/bin"
+	"github.com/frankandreas/family-inventory/backend/internal/budgetimport"
 	"github.com/frankandreas/family-inventory/backend/internal/db/q"
 	"github.com/frankandreas/family-inventory/backend/internal/store"
 	"github.com/frankandreas/family-inventory/backend/internal/visibility"
@@ -111,6 +112,28 @@ func binOut(things []*store.Thing, attachments []bin.Binned) BinOut {
 			AttachmentOut: attachmentOut(a.Attachment), ThingID: a.ThingID, ThingName: a.ThingName,
 			DeletedAt: Time(a.DeletedAt.V), PurgeOn: Time(bin.PurgeOn(a.DeletedAt.V)),
 		})
+	}
+	return out
+}
+
+func budgetLinksOut(visible []*store.Thing, hidden int) BudgetLinksOut {
+	out := BudgetLinksOut{Hidden: hidden}
+	for _, t := range visible {
+		out.Visible = append(out.Visible, BudgetLinkThing{ID: t.ID, Name: t.Name})
+	}
+	return out
+}
+
+func budgetPreviewOut(p budgetimport.PreviewData) BudgetPreview {
+	out := BudgetPreview{
+		Source: p.Source, ID: p.ID, TransactionID: p.TransactionID, AssetID: p.AssetID, Date: p.Date, Text: p.Text,
+		AmountCents: p.AmountCents, SuggestedOwnerID: p.SuggestedOwnerID, Links: budgetLinksOut(p.Visible, p.Hidden),
+	}
+	for _, item := range p.Items {
+		out.Items = append(out.Items, BudgetPreviewItem(item))
+	}
+	for _, receipt := range p.Receipts {
+		out.Receipts = append(out.Receipts, BudgetReceipt(receipt))
 	}
 	return out
 }
