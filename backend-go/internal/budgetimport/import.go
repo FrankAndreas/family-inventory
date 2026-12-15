@@ -246,11 +246,13 @@ func Create(
 	if err != nil {
 		return nil, err
 	}
-	type download struct {
-		filename, contentType string
-		content               []byte
-	}
-	var downloads []download
+	// One receipt at a time, so only the prepared ones are held together. An error waits until every receipt has been read
+	// from the budget: one of the budget's goes before one of the things', and that before an unreadable receipt
+	wrong := store.InTx(ctx, conn, func(tx *sql.Tx) error {
+		_, err := checked(ctx, tx, v, in.Things)
+		return err
+	})
+	var receipts []receipt
 	for _, r := range p.receipts() {
 		if !copyable(r.ContentType) {
 			continue
@@ -259,21 +261,16 @@ func Create(
 		if err != nil {
 			return nil, asAnswer(err)
 		}
-		downloads = append(downloads, download{r.Filename, contentType, content})
-	}
-	if err := store.InTx(ctx, conn, func(tx *sql.Tx) error {
-		_, err := checked(ctx, tx, v, in.Things)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	var receipts []receipt
-	for _, d := range downloads {
-		prepared, err := files.Prepare(ctx, d.content, d.contentType)
-		if err != nil {
-			return nil, err
+		if wrong != nil {
+			continue
 		}
-		receipts = append(receipts, receipt{d.filename, prepared})
+		var prepared files.Prepared
+		if prepared, wrong = files.Prepare(ctx, content, contentType); wrong == nil {
+			receipts = append(receipts, receipt{r.Filename, prepared})
+		}
+	}
+	if wrong != nil {
+		return nil, wrong
 	}
 
 	// Every thing has its own copy of every receipt: fileIDs[thing][receipt]
@@ -287,6 +284,9 @@ func Create(
 	}()
 	for i := range in.Things {
 		for _, r := range receipts {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			id := ids.New()
 			if err := r.prepared.Write(id); err != nil {
 				return nil, err

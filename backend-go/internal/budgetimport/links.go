@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 
@@ -32,6 +33,8 @@ func asAnswer(err error) error {
 	case errors.As(err, &refused):
 		return notFound("budget_not_found")
 	case errors.Is(err, budget.ErrUnavailable):
+		// The client's own text: never the login, the address or what the budget answered
+		slog.Warn("The family budget can't be read", "error", err)
 		return apierr.New(http.StatusServiceUnavailable, "budget_unavailable", nil)
 	}
 	return err
