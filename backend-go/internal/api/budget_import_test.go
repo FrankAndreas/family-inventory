@@ -15,7 +15,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/frankandreas/family-inventory/backend/internal/api"
 	"github.com/frankandreas/family-inventory/backend/internal/apitest"
 	"github.com/frankandreas/family-inventory/backend/internal/budget/fakebudget"
 	"github.com/frankandreas/family-inventory/backend/internal/files"
@@ -557,11 +559,30 @@ func TestTheOrderOfAnImportsChecksIsPythons(t *testing.T) {
 	wantError(t, s.imported(s.lena, "transaction", "t1", foreign), 403, "own_things_only")
 	own := fields{"name": "Velo", "owner_id": s.lenaID}
 	wantError(t, s.imported(s.lena, "transaction", "t1", own), 400, "file_unreadable")
-	delete(s.Budget.Files, "f1")
+	// Also when the budget's error comes after the others
+	s.booking["attachments"] = []fields{receiptPDF, receiptJPEG}
+	delete(s.Budget.Files, "f3")
+	wantError(t, s.imported(s.lena, "transaction", "t1", own), 404, "budget_not_found")
 	wantError(t, s.imported(s.lena, "transaction", "t1", foreign), 404, "budget_not_found")
 	budgetDown(s.World, "/attachments/")
 	wantError(t, s.imported(s.lena, "transaction", "t1", foreign), 503, "budget_unavailable")
 	s.wantNothingMade(t)
+}
+
+// The receipts as the budget sends them can be big: the next one is only asked for when the last one is prepared.
+func TestReceiptsAreTakenOneAtATime(t *testing.T) {
+	s := shopped(t)
+	s.booking["attachments"] = []fields{receiptJPEG, receiptPDF}
+	var steps []string
+	s.BudgetClient.Transport = func(ctx context.Context, url string, headers map[string]string) (int, []byte, string, error) {
+		steps = append(steps, url[strings.LastIndex(url, "/")+1:])
+		return s.Budget.Transport(ctx, url, headers)
+	}
+	defer filestest.WhilePreparing(func() { steps = append(steps, "prepared") })()
+	made(t, s.imported(s.admin, "transaction", "t1", fields{"name": "Velo"}))
+	if want := []string{"t1", "f3", "prepared", "f1", "prepared"}; !slices.Equal(steps, want) {
+		t.Errorf("steps %v, want %v", steps, want)
+	}
 }
 
 // What was allowed when the import began is checked again when it is stored.
@@ -600,6 +621,78 @@ func TestOthersAreAnsweredWhileTheBudgetIsAsked(t *testing.T) {
 	}
 }
 
+// importedBy is an import of two things by the Admin, whose request ends with ctx.
+func (s *shopping) importedBy(ctx context.Context) *apitest.Response {
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/budget/things",
+		strings.NewReader(`{"source": "transaction", "id": "t1", "things": [{"name": "Velo"}, {"name": "Pumpe"}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range s.admin {
+		req.Header.Set(k, v)
+	}
+	return s.Serve(req)
+}
+
+// filesOnDisk counts the files stored (without thumbnails).
+func (s *shopping) filesOnDisk() int {
+	entries, _ := os.ReadDir(s.DataDir + "/files") // no folder: none
+	return len(entries)
+}
+
+// Left while the things are stored: their files are all on the disk by then, and go again.
+func TestAnImportCancelledWhileStoringLeavesNothing(t *testing.T) {
+	s := shopped(t)
+	s.booking["attachments"] = []fields{receiptPDF, receiptJPEG}
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	stored := 0
+	s.Handler = api.New(api.Deps{
+		DB: s.DB, Hub: s.Client, Auth: s.Auth, Budget: s.BudgetClient, Purger: s.Purger,
+		// Asked for the time a row is added: within the transaction
+		Now: func() time.Time {
+			if stored == 0 {
+				stored = s.filesOnDisk()
+				leave()
+			}
+			return s.Now()
+		},
+	})
+	logged := captureLog(t)
+	r := s.importedBy(ctx)
+	if stored != 4 {
+		t.Errorf("left with %d files on the disk, want 4", stored)
+	}
+	if r.Status < 400 || logged.Len() != 0 {
+		t.Errorf("answered %d, logged %s", r.Status, logged)
+	}
+	s.wantNothingMade(t)
+}
+
+// leftOnceStored is a request's context that is over as soon as a file is stored; most is the most files seen then.
+type leftOnceStored struct {
+	context.Context
+	s    *shopping
+	most *int
+}
+
+func (c leftOnceStored) Err() error {
+	stored := c.s.filesOnDisk()
+	*c.most = max(*c.most, stored)
+	if stored > 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestACancelledImportWritesNoMoreFiles(t *testing.T) {
+	s := shopped(t)
+	captureLog(t)
+	most := 0
+	if r := s.importedBy(leftOnceStored{context.Background(), s, &most}); r.Status < 400 || most != 1 {
+		t.Errorf("answered %d with %d files stored, though the page was left after the first", r.Status, most)
+	}
+	s.wantNothingMade(t)
+}
+
 // A page left in the middle of an import: nothing is made, and nothing is logged as a fault.
 func TestACancelledImportLeavesNothing(t *testing.T) {
 	for _, when := range []string{"asking", "processing"} {
@@ -620,13 +713,7 @@ func TestACancelledImportLeavesNothing(t *testing.T) {
 				}
 			}
 			logged := captureLog(t)
-			req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/budget/things",
-				strings.NewReader(`{"source": "transaction", "id": "t1", "things": [{"name": "Velo"}, {"name": "Pumpe"}]}`))
-			req.Header.Set("Content-Type", "application/json")
-			for k, v := range s.admin {
-				req.Header.Set(k, v)
-			}
-			r := s.Serve(req)
+			r := s.importedBy(ctx)
 			if ctx.Err() == nil {
 				t.Errorf("never got to %s", when)
 			}
@@ -666,7 +753,12 @@ func TestTheBudgetsErrorsAreNotRepeated(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(logged.String(), "geheim") || strings.Contains(logged.String(), "tok-") {
+	for _, kind := range []string{"budget unavailable: answered 500", "budget unavailable: answered 302", "budget unavailable: answer unreadable"} {
+		if !strings.Contains(logged.String(), kind) {
+			t.Errorf("%q isn't logged: %s", kind, logged)
+		}
+	}
+	if strings.Contains(logged.String(), "geheim") || strings.Contains(logged.String(), server.URL) || strings.Contains(logged.String(), "tok-") {
 		t.Errorf("logged %s", logged)
 	}
 }

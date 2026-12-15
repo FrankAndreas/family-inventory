@@ -3,8 +3,8 @@
 # output (into a temporary file, with the frontend's own openapi-typescript), strips the comments from it and from
 # the frontend's, and diffs the two. An empty diff means the frontend's types fit the Go API.
 # Every difference is fixed in the Go types and tags, never in the frontend.
-# Limits (lengths, numbers) and formats (date, date-time) are not compared: the generated types carry them at most in
-# their comments.
+# Limits (lengths, numbers), formats (date, date-time) and default values are not compared: the generated types carry them
+# at most in their comments.
 #
 # Huma writes a schema's properties in alphabetical order, FastAPI in the order of the fields, so both sides are
 # generated with --alphabetize, the frontend's from frontend/openapi.json: the snapshot its apiSchema.ts is generated
@@ -14,7 +14,7 @@
 # parameters, request body and success answers. Two things of the routes are taken out on both sides first, since nothing
 # in the frontend uses them:
 #   - the tail FastAPI adds to an operation's id (path and method: create_thing_api_things_post -> create_thing)
-#   - the declared error answers (4xx, 5xx, default): FastAPI declares a 422, Huma a default
+#   - the declared error answer: FastAPI declares a 422, Huma a default. Any other error answer is compared
 #   scripts/compare-api-types.sh [--full]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,9 +43,7 @@ for (const file of process.argv.slice(2)) {
         for (const [method, operation] of Object.entries(operations)) {
             const tail = `${path.replace(/\W/g, '_')}_${method}`;
             if (operation.operationId.endsWith(tail)) operation.operationId = operation.operationId.slice(0, -tail.length);
-            for (const status of Object.keys(operation.responses)) {
-                if (/^([45]\d\d|default)$/.test(status)) delete operation.responses[status];
-            }
+            for (const status of ['422', 'default']) delete operation.responses[status];
         }
     }
     fs.writeFileSync(file, JSON.stringify(doc));
