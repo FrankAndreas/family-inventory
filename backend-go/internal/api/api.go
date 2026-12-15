@@ -16,6 +16,7 @@ import (
 	"github.com/frankandreas/family-hub/go/hub"
 
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
+	"github.com/frankandreas/family-inventory/backend/internal/bin"
 	"github.com/frankandreas/family-inventory/backend/internal/config"
 )
 
@@ -26,6 +27,8 @@ type Deps struct {
 	Hub *hub.Client
 	// Auth resolves the logins and owns the people refresh (nil: a new one for DB and Hub).
 	Auth *auth.Auth
+	// Purger empties the bin of what is in it for too long (nil: a new one for DB, in the background).
+	Purger *bin.Purger
 	// Now is the clock of the inventory's rules (nil: the real one); tests fix it.
 	Now func() time.Time
 }
@@ -79,6 +82,9 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 		deps.Auth.People.Now = deps.Now
 	}
+	if deps.Purger == nil {
+		deps.Purger = &bin.Purger{DB: deps.DB, InBackground: true}
+	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: humago.New(mux, newConfig())}
 	s.api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
@@ -96,6 +102,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	s.registerUsers()
 	s.registerThings()
 	s.registerAttachments()
+	s.registerBin()
 	registerSchemas(s.api.OpenAPI())
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux

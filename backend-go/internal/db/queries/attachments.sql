@@ -14,3 +14,12 @@ UPDATE attachments SET kind = ? WHERE id = ?;
 
 -- name: AttachmentToBin :exec
 UPDATE attachments SET deleted_at = ? WHERE id = ?;
+
+-- name: RestoreAttachment :exec
+UPDATE attachments SET deleted_at = NULL WHERE id = ?;
+
+-- What has been in the bin since before the cutoff, itself or with its thing. The ids are those of the rows deleted.
+-- name: PurgeAttachments :many
+DELETE FROM attachments
+WHERE attachments.deleted_at < sqlc.arg(cutoff) OR attachments.thing_id IN (SELECT things.id FROM things WHERE things.deleted_at < sqlc.arg(cutoff))
+RETURNING id;

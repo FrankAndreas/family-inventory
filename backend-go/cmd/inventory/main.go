@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-inventory/backend/internal/api"
+	"github.com/frankandreas/family-inventory/backend/internal/bin"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 )
 
@@ -59,14 +61,15 @@ func serve(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	if err := db.Setup(conn); err != nil {
+	purger, err := start(conn)
+	if err != nil {
 		return err
 	}
 	client := &hub.Client{DefaultAppKey: "inventory"}
 	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.New(api.Deps{DB: conn, Hub: client}),
+		Handler:           api.New(api.Deps{DB: conn, Hub: client, Purger: purger}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -81,6 +84,16 @@ func serve(args []string) error {
 		return err
 	}
 	return nil
+}
+
+// start readies the database: its schema, and the bin's first purge. The purger goes on with the start page.
+func start(conn *sql.DB) (*bin.Purger, error) {
+	if err := db.Setup(conn); err != nil {
+		return nil, err
+	}
+	purger := &bin.Purger{DB: conn, InBackground: true}
+	purger.IfDue(context.Background(), db.Time{Time: time.Now()})
+	return purger, nil
 }
 
 // databaseURL is as the Python backend's database.py: unset means the default, an empty value is taken as it is.

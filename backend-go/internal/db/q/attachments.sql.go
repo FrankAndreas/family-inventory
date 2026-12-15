@@ -131,6 +131,45 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 	return err
 }
 
+const purgeAttachments = `-- name: PurgeAttachments :many
+DELETE FROM attachments
+WHERE attachments.deleted_at < ?1 OR attachments.thing_id IN (SELECT things.id FROM things WHERE things.deleted_at < ?1)
+RETURNING id
+`
+
+// What has been in the bin since before the cutoff, itself or with its thing. The ids are those of the rows deleted.
+func (q *Queries) PurgeAttachments(ctx context.Context, cutoff db.NullTime) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, purgeAttachments, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const restoreAttachment = `-- name: RestoreAttachment :exec
+UPDATE attachments SET deleted_at = NULL WHERE id = ?
+`
+
+func (q *Queries) RestoreAttachment(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, restoreAttachment, id)
+	return err
+}
+
 const setAttachmentKind = `-- name: SetAttachmentKind :exec
 UPDATE attachments SET kind = ? WHERE id = ?
 `

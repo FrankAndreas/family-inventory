@@ -158,6 +158,8 @@ func (s *server) registerThings() {
 		if err != nil {
 			return nil, err
 		}
+		// Once this page has its things: the purge takes the one database connection too
+		s.purgeBin(ctx)
 		// The last added first. store.Visible sorts by the moment, then the id: the id settles things added in the same
 		// moment, so the list doesn't change between two visits
 		var recent []*store.Thing

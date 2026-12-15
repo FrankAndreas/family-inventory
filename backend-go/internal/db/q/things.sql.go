@@ -178,6 +178,33 @@ func (q *Queries) InsertThingField(ctx context.Context, arg InsertThingFieldPara
 	return err
 }
 
+const purgeThings = `-- name: PurgeThings :execrows
+DELETE FROM things WHERE deleted_at < ?1
+`
+
+// The fields go with their things, by cascade. So would the attachments: PurgeAttachments comes first and says which.
+func (q *Queries) PurgeThings(ctx context.Context, cutoff db.NullTime) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgeThings, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const restoreThing = `-- name: RestoreThing :exec
+UPDATE things SET deleted_at = NULL, updated_at = ? WHERE id = ?
+`
+
+type RestoreThingParams struct {
+	UpdatedAt db.Time
+	ID        string
+}
+
+func (q *Queries) RestoreThing(ctx context.Context, arg RestoreThingParams) error {
+	_, err := q.db.ExecContext(ctx, restoreThing, arg.UpdatedAt, arg.ID)
+	return err
+}
+
 const thingByID = `-- name: ThingByID :one
 SELECT id, name, manufacturer, model, shop, location, notes, owner_id, visibility, purchase_date, price_cents, price_entered_by, price_public, warranty_until, disposed_on, cover_id, created_by, created_at, updated_at, deleted_at, budget_transaction_id, budget_item_id, budget_asset_id FROM things WHERE id = ?
 `
