@@ -14,3 +14,7 @@ E2E_PYTHON=../venv/bin/python HUB_PYTHON=../../family-hub/.superpowers/venv/bin/
 
 `E2E_PYTHON` is the Python that has the backend's packages (the repo's `venv`). Projects: `desktop` runs the
 things, visibility and bin tests; `phone` (Pixel 7) runs the phone layout and accessibility tests.
+
+`E2E_BACKEND=go` runs the same tests against the Go backend (`backend-go/`): its runtime image is built from
+`backend-go/Dockerfile` (minutes the first time) and run on the host network as your user; `E2E_GO_IMAGE` names an
+image to use instead of building one. Docker must be available. CI runs the tests against both backends.
