@@ -94,6 +94,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		return &healthOutput{Body: map[string]string{"status": "ok"}}, nil
 	})
 	s.registerUsers()
+	registerSchemas(s.api.OpenAPI())
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }

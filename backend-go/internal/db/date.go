@@ -3,8 +3,12 @@ package db
 import (
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 // dateLayout is how SQLAlchemy writes a Date to SQLite, and how the API sends one.
@@ -49,4 +53,24 @@ func (d Date) Value() (driver.Value, error) {
 // MarshalJSON sends "YYYY-MM-DD", as FastAPI sends a date.
 func (d Date) MarshalJSON() ([]byte, error) {
 	return []byte(`"` + d.Format(dateLayout) + `"`), nil
+}
+
+// errNotADate doesn't say what was sent: it ends up in the answer.
+var errNotADate = errors.New("not a date (YYYY-MM-DD)")
+
+// UnmarshalJSON takes only "YYYY-MM-DD". Where null is allowed, the field is a pointer or an opt.Of.
+func (d *Date) UnmarshalJSON(raw []byte) error {
+	var text string
+	if err := json.Unmarshal(raw, &text); err != nil {
+		return errNotADate
+	}
+	if err := d.parse(text); err != nil {
+		return errNotADate
+	}
+	return nil
+}
+
+// Schema describes it as FastAPI describes a date. A *Date that may be null is tagged `nullable:"true"`.
+func (Date) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: huma.TypeString, Format: "date"}
 }

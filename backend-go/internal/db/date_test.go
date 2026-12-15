@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,6 +54,25 @@ func TestDateReadsAndRefusesText(t *testing.T) {
 	for _, bad := range []any{"30.10.2026", "2026-02-30", 5} {
 		if err := d.Scan(bad); err == nil {
 			t.Errorf("Scan(%v) was accepted", bad)
+		}
+	}
+}
+
+func TestDateTakesOnlyADayFromJSON(t *testing.T) {
+	var d db.Date
+	if err := json.Unmarshal([]byte(`"2026-10-30"`), &d); err != nil || d.Format("2006-01-02") != "2026-10-30" {
+		t.Errorf("read %v, %v; want 2026-10-30", d, err)
+	}
+	for _, bad := range []string{
+		`"30.10.2026"`, `"2026-02-30"`, `"2026-1-5"`, `"2026-10-30T00:00:00"`, `" 2026-10-30"`, `""`, `20261030`, `null`,
+	} {
+		got := d
+		// Called directly: encoding/json would not say what happens with null
+		err := got.UnmarshalJSON([]byte(bad))
+		if err == nil {
+			t.Errorf("%s was taken as %v", bad, got)
+		} else if strings.Contains(err.Error(), "2026") {
+			t.Errorf("%s: the error repeats what was sent: %v", bad, err)
 		}
 	}
 }
