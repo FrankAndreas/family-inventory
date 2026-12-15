@@ -22,7 +22,6 @@ budget=http://localhost:8142
 py=http://localhost:8102
 go=http://localhost:8103
 container=inventory-contract-backend-go
-image="${GO_IMAGE:-family-inventory-backend-go:contract}"
 
 stop() {  # a process started here, until it has ended
     [ -n "$1" ] || return 0
@@ -35,16 +34,25 @@ cleanup() {
     rm -rf "$tmp"
 }
 
-# Before the port check: while it builds, another run could start
+ports_free() {
+    local port
+    for port in 8132 8142 8102 8103; do
+        if (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
+            echo "port $port is taken" >&2
+            exit 1
+        fi
+    done
+}
+
+# Before the build, so a second run by mistake leaves the first one's image alone, and again after it: another run could
+# have started meanwhile. From the build on the image goes by its id, which no other build can move
+ports_free
 if [ -z "${GO_IMAGE:-}" ]; then
-    docker build -q -t "$image" "$root/backend-go" >/dev/null
+    image="$(docker build -q -t family-inventory-backend-go:contract "$root/backend-go")"
+    ports_free
+else
+    image="$GO_IMAGE"
 fi
-for port in 8132 8142 8102 8103; do
-    if (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
-        echo "port $port is taken" >&2
-        exit 1
-    fi
-done
 # Only now: the container of a run that holds the ports is not this one's to remove
 tmp="$(mktemp -d)"
 hub_pid="" budget_pid="" python_pid=""
