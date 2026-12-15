@@ -18,6 +18,27 @@ jobs:
       # The tests run the API in-process against a temporary SQLite database (see tests/conftest.py)
       - run: pytest
 
+  # The Go backend (backend-go/): vet and tests run in the dev image, the same one scripts/go-dev.sh builds locally
+  # (built with the GitHub Actions cache: a cold build takes about 15 minutes)
+  backend-go:
+    name: Go backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: backend-go
+          file: backend-go/dev.Dockerfile
+          tags: family-inventory-go-dev
+          load: true
+          cache-from: type=gha,scope=go-dev
+          cache-to: type=gha,mode=max,scope=go-dev
+      - run: |
+          docker run --rm -v "$PWD":/src -w /src/backend-go \
+            -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
+            family-inventory-go-dev sh -c 'go vet ./... && go test ./...'
+
   frontend:
     name: Frontend lint, type-check and build
     runs-on: ubuntu-latest
