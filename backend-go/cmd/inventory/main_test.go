@@ -3,14 +3,17 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -111,6 +114,34 @@ func TestPurgeRunsAtStart(t *testing.T) {
 	}
 	if n := rows(t, w); n != 0 {
 		t.Errorf("%d rows left", n)
+	}
+}
+
+// The start's purge runs beside serve, which would end without waiting for it: with a taken port it must not begin. The
+// start sets up the database first, so an empty one tells that it wasn't reached.
+func TestATakenPortEndsServeBeforeTheStart(t *testing.T) {
+	taken, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	t.Setenv("DATABASE_URL", "sqlite:///"+filepath.Join(t.TempDir(), "inventory.db"))
+	ended := make(chan error, 1)
+	go func() { ended <- serve([]string{"--port", strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)}) }()
+	if err := within(t, "serve", ended); !errors.Is(err, syscall.EADDRINUSE) {
+		t.Errorf("serve: %v, want the port in use", err)
+	}
+	conn, err := db.Open(databaseURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var tables int
+	if err := conn.QueryRow("SELECT count(*) FROM sqlite_master").Scan(&tables); err != nil {
+		t.Fatal(err)
+	}
+	if tables != 0 {
+		t.Errorf("the start ran: %d tables and indexes", tables)
 	}
 }
 

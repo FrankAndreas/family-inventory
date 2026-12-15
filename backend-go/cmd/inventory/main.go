@@ -65,6 +65,12 @@ func serve(args []string) error {
 		return err
 	}
 	defer conn.Close() // for a start that fails; app.serve closes it itself
+	// Before the start: its purge runs in the background, and nobody would wait for it if the port were taken
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close() // for a start that fails, as above
 	purger := bin.NewPurger(conn)
 	if err := start(conn, purger); err != nil {
 		return err
@@ -78,10 +84,6 @@ func serve(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	listener, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
 	return a.serve(ctx, listener, stopWithin)
 }
 
