@@ -113,10 +113,22 @@ All are my calls:
 3. **The budget gets 5 s to start answering and 60 s for a whole file.** Python's 5 s counts per read, Go's simple timeout
    would count the whole download and fail on a slow one. Answers are capped at 25 MB; the budget's own limit is 10 MB.
 4. **Pictures aren't byte-identical** to Pillow's. Tests compare format, orientation, missing metadata and size (± 1 px).
-   A JPEG with damaged EXIF is stored, where Pillow refuses it (as in the survey).
+   A JPEG with damaged EXIF is stored (as in the survey), where Python answers 500: Pillow trips over it.
 5. **An empty answer (204) has no Content-Type.** Python sends `application/json` with nothing after it.
 6. **A range past a file's end** is a 416 with the same `Content-Range`, but Go says so in words and keeps the file's
    `nosniff` and `Content-Disposition`; Python's answer is empty.
+7. **What is transparent in a picture becomes white.** Python makes it black, and black drawings on it unreadable.
+8. **A hidden file of a thing in the bin is absent:** restoring it is a 404 `attachment_not_found`. Python's
+   `thing_in_bin` or `thing_not_found` tells that the file exists.
+9. **A filter sent empty counts as not sent** (`?owner=`, `?warranty=`, `?disposed=`). Python answers an empty list or a
+   422. The page never sends one.
+10. **`If-None-Match` with a file's own ETag is answered with 304,** after the same visibility check as any read. Python
+    sends the file again.
+11. **Two 422s name other places (`loc`),** which the page doesn't read: a `null` name is listed twice, and broken JSON
+    comes without its position.
+
+The contract check (`ALLOWED` in `scripts/contract_session.py`) allows 4 to 11, at single steps only. 1 to 3 don't show in
+it: they are about timing and about what is left after a failure.
 
 ### Database and files
 
