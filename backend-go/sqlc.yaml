@@ -1,0 +1,21 @@
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/db/create_0002.sql
+    queries: internal/db/queries
+    gen:
+      go:
+        package: q
+        out: internal/db/q
+        # Datetimes and dates are stored as Python wrote them; db.Time and db.Date read and write that text
+        overrides:
+          - db_type: DATETIME
+            go_type: {import: github.com/frankandreas/family-inventory/backend/internal/db, type: Time}
+          - db_type: DATETIME
+            nullable: true
+            go_type: {import: github.com/frankandreas/family-inventory/backend/internal/db, type: NullTime}
+          - db_type: DATE
+            go_type: {import: github.com/frankandreas/family-inventory/backend/internal/db, type: Date}
+          - db_type: DATE
+            nullable: true
+            go_type: {import: github.com/frankandreas/family-inventory/backend/internal/db, type: NullDate}
