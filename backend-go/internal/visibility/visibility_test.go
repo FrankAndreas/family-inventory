@@ -40,85 +40,104 @@ func aThing(owner int64, visibility string, createdBy, enteredBy int64, public, 
 }
 
 func TestCanSeeAndCanChange(t *testing.T) {
-	parent, child, other := viewer(ada, "PARENT", false), viewer(ben, "CHILD", false), viewer(cleo, "CHILD", false)
+	// One line per viewer and visibility; the results are for the owners [Household, Ada, Ben, Cleo], written out from
+	// the rules: ALL everyone, PARENTS the parents and the owner, ONLY_ME the owner only; a parent changes all they
+	// see, a child their own things. Where the viewer is makes no difference to the thing itself.
+	owners := []int64{0, ada, ben, cleo}
 	for _, c := range []struct {
-		name        string
-		v           auth.Viewer
-		owner       int64
-		visibility  string
-		deleted     bool
-		see, change bool
+		viewer     string
+		id         int64
+		role       string
+		visibility string
+		see        [4]bool
+		change     [4]bool
 	}{
-		// ALL: everyone sees it; a parent changes everything, a child only their own
-		{"parent, household, ALL", parent, 0, "ALL", false, true, true},
-		{"child, household, ALL", child, 0, "ALL", false, true, false},
-		{"child, own, ALL", child, ben, "ALL", false, true, true},
-		{"child, another child's, ALL", child, cleo, "ALL", false, true, false},
-		// PARENTS: the parents and the owner
-		{"parent, child's, PARENTS", parent, ben, "PARENTS", false, true, true},
-		{"owner child, PARENTS", child, ben, "PARENTS", false, true, true},
-		{"other child, PARENTS", other, ben, "PARENTS", false, false, false},
-		{"child, household, PARENTS", child, 0, "PARENTS", false, false, false},
-		// ONLY_ME: the owner only, a parent too is shut out
-		{"parent, child's, ONLY_ME", parent, ben, "ONLY_ME", false, false, false},
-		{"owner child, ONLY_ME", child, ben, "ONLY_ME", false, true, true},
-		{"owner parent, ONLY_ME", parent, ada, "ONLY_ME", false, true, true},
-		// The bin: nobody sees it through the rules for things outside it
-		{"parent, deleted", parent, ben, "ALL", true, false, false},
-		{"owner, deleted", child, ben, "ALL", true, false, false},
+		{"Ada (parent)", ada, "PARENT", "ALL", [4]bool{true, true, true, true}, [4]bool{true, true, true, true}},
+		{"Ada (parent)", ada, "PARENT", "PARENTS", [4]bool{true, true, true, true}, [4]bool{true, true, true, true}},
+		{"Ada (parent)", ada, "PARENT", "ONLY_ME", [4]bool{false, true, false, false}, [4]bool{false, true, false, false}},
+		{"Ben (child)", ben, "CHILD", "ALL", [4]bool{true, true, true, true}, [4]bool{false, false, true, false}},
+		{"Ben (child)", ben, "CHILD", "PARENTS", [4]bool{false, false, true, false}, [4]bool{false, false, true, false}},
+		{"Ben (child)", ben, "CHILD", "ONLY_ME", [4]bool{false, false, true, false}, [4]bool{false, false, true, false}},
+		{"Cleo (child)", cleo, "CHILD", "ALL", [4]bool{true, true, true, true}, [4]bool{false, false, false, true}},
+		{"Cleo (child)", cleo, "CHILD", "PARENTS", [4]bool{false, false, false, true}, [4]bool{false, false, false, true}},
+		{"Cleo (child)", cleo, "CHILD", "ONLY_ME", [4]bool{false, false, false, true}, [4]bool{false, false, false, true}},
 	} {
-		th := aThing(c.owner, c.visibility, ada, 0, false, c.deleted)
-		if got := visibility.CanSee(c.v, th); got != c.see {
-			t.Errorf("CanSee, %s = %v; want %v", c.name, got, c.see)
-		}
-		if got := visibility.CanChange(c.v, th); got != c.change {
-			t.Errorf("CanChange, %s = %v; want %v", c.name, got, c.change)
+		for _, outside := range []bool{false, true} {
+			v := viewer(c.id, c.role, outside)
+			for i, owner := range owners {
+				th := aThing(owner, c.visibility, ada, 0, false, false)
+				if got := visibility.CanSee(v, th); got != c.see[i] {
+					t.Errorf("CanSee, %s, outside %v, owner %d, %s = %v; want %v", c.viewer, outside, owner, c.visibility, got, c.see[i])
+				}
+				if got := visibility.CanChange(v, th); got != c.change[i] {
+					t.Errorf("CanChange, %s, outside %v, owner %d, %s = %v; want %v", c.viewer, outside, owner, c.visibility, got, c.change[i])
+				}
+				// Nobody sees or changes a thing in the bin
+				gone := aThing(owner, c.visibility, ada, 0, false, true)
+				if visibility.CanSee(v, gone) || visibility.CanChange(v, gone) {
+					t.Errorf("%s, outside %v, owner %d, %s: a thing in the bin is seen or changed", c.viewer, outside, owner, c.visibility)
+				}
+			}
 		}
 	}
 }
 
+// The price, for every combination of: price_public (off, on) x who entered the price (nobody, the viewer, the other)
+// x who added the thing (the viewer, the other); the thing is Ben's, for all to see. The results are in that order:
+//
+//	off: nobody/viewer, nobody/other, viewer/viewer, viewer/other, other/viewer, other/other; then the same with on.
+//
+// The rule: not from outside, whatever else; inside, parents; the family with the switch on; whoever entered the price;
+// whoever added the thing while nobody entered a price.
 func TestSeesPrice(t *testing.T) {
-	// enteredBy 0: nobody entered a price; the thing is Ben's, for everyone to see (ALL)
 	for _, c := range []struct {
-		name      string
-		v         auth.Viewer
-		public    bool
-		enteredBy int64
-		createdBy int64
-		want      bool
+		name         string
+		v, otherUser auth.Viewer
+		want         [12]bool
 	}{
-		// A parent sees every price, a gift's too
-		{"parent, hidden, nobody entered, someone else added", viewer(ada, "PARENT", false), false, 0, cleo, true},
-		{"parent, hidden, a child entered it", viewer(ada, "PARENT", false), false, ben, ben, true},
-		// A child: with the switch on, yes
-		{"child, public, nobody entered, other added", viewer(ben, "CHILD", false), true, 0, cleo, true},
-		{"child, public, other entered, other added", viewer(ben, "CHILD", false), true, cleo, cleo, true},
-		// Without the switch: whoever entered it
-		{"child, hidden, viewer entered, other added", viewer(ben, "CHILD", false), false, ben, cleo, true},
-		{"child, hidden, viewer entered, viewer added", viewer(ben, "CHILD", false), false, ben, ben, true},
-		// Without the switch: whoever added the thing, while nobody entered a price
-		{"child, hidden, nobody entered, viewer added", viewer(ben, "CHILD", false), false, 0, ben, true},
-		// ... but not once someone else entered one (a parent's price stays hidden)
-		{"child, hidden, other entered, viewer added", viewer(ben, "CHILD", false), false, ada, ben, false},
-		{"child, hidden, nobody entered, other added", viewer(ben, "CHILD", false), false, 0, cleo, false},
-		{"child, hidden, other entered, other added", viewer(ben, "CHILD", false), false, cleo, cleo, false},
-		// Never from outside, whatever the switch and whoever entered it
-		{"outside parent", viewer(ada, "PARENT", true), true, ada, ada, false},
-		{"outside child, public", viewer(ben, "CHILD", true), true, ben, ben, false},
-		{"outside child, entered it", viewer(ben, "CHILD", true), false, ben, ben, false},
+		{"parent inside", viewer(ada, "PARENT", false), viewer(ben, "CHILD", false), [12]bool{
+			true, true, true, true, true, true,
+			true, true, true, true, true, true}},
+		{"child inside", viewer(ben, "CHILD", false), viewer(cleo, "CHILD", false), [12]bool{
+			true, false, true, true, false, false,
+			true, true, true, true, true, true}},
+		{"parent outside", viewer(ada, "PARENT", true), viewer(ben, "CHILD", false), [12]bool{
+			false, false, false, false, false, false,
+			false, false, false, false, false, false}},
+		{"child outside", viewer(ben, "CHILD", true), viewer(cleo, "CHILD", false), [12]bool{
+			false, false, false, false, false, false,
+			false, false, false, false, false, false}},
 	} {
-		th := aThing(ben, "ALL", c.createdBy, c.enteredBy, c.public, false)
-		if got := visibility.SeesPrice(c.v, th); got != c.want {
-			t.Errorf("SeesPrice, %s = %v; want %v", c.name, got, c.want)
+		i := 0
+		for _, public := range []bool{false, true} {
+			for _, who := range []struct{ enteredBy, addedBy string }{
+				{"nobody", "viewer"}, {"nobody", "other"}, {"viewer", "viewer"}, {"viewer", "other"}, {"other", "viewer"}, {"other", "other"},
+			} {
+				var entered, added int64
+				if who.enteredBy == "viewer" {
+					entered = c.v.ID
+				} else if who.enteredBy == "other" {
+					entered = c.otherUser.ID
+				}
+				added = c.otherUser.ID
+				if who.addedBy == "viewer" {
+					added = c.v.ID
+				}
+				th := aThing(ben, "ALL", added, entered, public, false)
+				if got := visibility.SeesPrice(c.v, th); got != c.want[i] {
+					t.Errorf("SeesPrice, %s, price_public %v, entered by %s, added by %s = %v; want %v", c.name, public, who.enteredBy, who.addedBy, got, c.want[i])
+				}
+				i++
+			}
 		}
 	}
-	// What the viewer can't see has no price for them, switch or not
+	// What the viewer can't see has no price for them, switch or not; nor has a thing in the bin
 	hidden := aThing(cleo, "ONLY_ME", ben, ben, true, false)
 	if visibility.SeesPrice(viewer(ben, "CHILD", false), hidden) || visibility.SeesPrice(viewer(ada, "PARENT", false), hidden) {
 		t.Error("SeesPrice of a thing the viewer can't see = true; want false")
 	}
 	gone := aThing(ben, "ALL", ben, ben, true, true)
-	if visibility.SeesPrice(viewer(ada, "PARENT", false), gone) {
+	if visibility.SeesPrice(viewer(ada, "PARENT", false), gone) || visibility.SeesPrice(viewer(ben, "CHILD", false), gone) {
 		t.Error("SeesPrice of a thing in the bin = true; want false")
 	}
 }
@@ -129,40 +148,53 @@ func attachment(kind string, uploadedBy int64, deleted bool) q.Attachment {
 	return a
 }
 
+// An attachment of a thing the viewer sees, for every combination of price_public (off, on) x uploaded by (the
+// viewer, the other); the results are in the order: off/viewer, off/other, on/viewer, on/other.
+//
+// Photos, manuals and others: seen wherever the thing is seen, from outside too. Receipts and warranties: not from
+// outside, whatever else; inside, parents; the family with the switch on; whoever uploaded it.
 func TestSeesAttachment(t *testing.T) {
-	parent, child, outsideChild := viewer(ada, "PARENT", false), viewer(ben, "CHILD", false), viewer(ben, "CHILD", true)
-	outsideParent := viewer(ada, "PARENT", true)
+	always := [4]bool{true, true, true, true}
+	never := [4]bool{}
 	for _, c := range []struct {
-		name       string
-		v          auth.Viewer
-		kind       string
-		public     bool
-		uploadedBy int64
-		want       bool
+		name         string
+		v, otherUser auth.Viewer
+		file         [4]bool // PHOTO, MANUAL, OTHER
+		receipt      [4]bool // RECEIPT, WARRANTY
 	}{
-		// Whoever sees the thing sees its photos, manuals and others, from outside too
-		{"parent, photo", parent, "PHOTO", false, cleo, true},
-		{"child, photo", child, "PHOTO", false, cleo, true},
-		{"outside child, manual", outsideChild, "MANUAL", false, cleo, true},
-		{"outside parent, other", outsideParent, "OTHER", false, ada, true},
-		// Receipts and warranties: parents, or the family with the switch on, or whoever uploaded them
-		{"parent, receipt", parent, "RECEIPT", false, cleo, true},
-		{"parent, warranty", parent, "WARRANTY", false, cleo, true},
-		{"child, receipt, hidden, other uploaded", child, "RECEIPT", false, cleo, false},
-		{"child, warranty, hidden, other uploaded", child, "WARRANTY", false, cleo, false},
-		{"child, receipt, hidden, viewer uploaded", child, "RECEIPT", false, ben, true},
-		{"child, receipt, public, other uploaded", child, "RECEIPT", true, cleo, true},
-		// Never from outside, whatever the switch says and whoever uploaded
-		{"outside child, receipt, public", outsideChild, "RECEIPT", true, cleo, false},
-		{"outside child, receipt, viewer uploaded", outsideChild, "WARRANTY", false, ben, false},
-		{"outside parent, receipt", outsideParent, "RECEIPT", false, ada, false},
+		{"parent inside", viewer(ada, "PARENT", false), viewer(ben, "CHILD", false), always, always},
+		{"child inside", viewer(ben, "CHILD", false), viewer(cleo, "CHILD", false), always, [4]bool{true, false, true, true}},
+		{"parent outside", viewer(ada, "PARENT", true), viewer(ben, "CHILD", false), always, never},
+		{"child outside", viewer(ben, "CHILD", true), viewer(cleo, "CHILD", false), always, never},
 	} {
-		th := aThing(ben, "ALL", ada, ada, c.public, false)
-		if got := visibility.SeesAttachment(c.v, th, attachment(c.kind, c.uploadedBy, false)); got != c.want {
-			t.Errorf("SeesAttachment, %s = %v; want %v", c.name, got, c.want)
+		for _, kind := range []string{"PHOTO", "MANUAL", "OTHER", "RECEIPT", "WARRANTY"} {
+			want := c.file
+			if kind == "RECEIPT" || kind == "WARRANTY" {
+				want = c.receipt
+			}
+			i := 0
+			for _, public := range []bool{false, true} {
+				for _, byViewer := range []bool{true, false} {
+					uploader := c.otherUser.ID
+					if byViewer {
+						uploader = c.v.ID
+					}
+					th := aThing(ben, "ALL", ada, ada, public, false)
+					if got := visibility.SeesAttachment(c.v, th, attachment(kind, uploader, false)); got != want[i] {
+						t.Errorf("SeesAttachment, %s, %s, price_public %v, uploaded by viewer %v = %v; want %v", c.name, kind, public, byViewer, got, want[i])
+					}
+					if kind == "RECEIPT" || kind == "WARRANTY" {
+						if got := visibility.SeesReceipt(c.v, th, attachment(kind, uploader, false)); got != want[i] {
+							t.Errorf("SeesReceipt, %s, %s, price_public %v, uploaded by viewer %v = %v; want %v", c.name, kind, public, byViewer, got, want[i])
+						}
+					}
+					i++
+				}
+			}
 		}
 	}
 
+	parent, child := viewer(ada, "PARENT", false), viewer(ben, "CHILD", false)
 	th := aThing(ben, "ALL", ada, ada, true, false)
 	if visibility.SeesAttachment(parent, th, attachment("PHOTO", ada, true)) {
 		t.Error("an attachment in the bin is seen = true; want false")
@@ -253,9 +285,14 @@ func TestTheQuerySaysWhatCanSeeSays(t *testing.T) {
 							if err != nil || th == nil {
 								t.Fatalf("Get(%s) = %v, %v", id, th, err)
 							}
-							// The bin holds what is deleted and would be seen if it weren't
-							th.DeletedAt.Valid = false
-							want := visibility.CanSee(viewing, th) && isDeleted == deleted
+							var want bool
+							if deleted {
+								// The bin holds what is deleted and would be seen if it weren't
+								th.DeletedAt.Valid = false
+								want = isDeleted && visibility.CanSee(viewing, th)
+							} else {
+								want = visibility.CanSee(viewing, th)
+							}
 							if inQuery[id] != want {
 								t.Errorf("%s (outside %v), bin %v: Visible holds %s = %v; CanSee says %v", v.name, outside, deleted, id, inQuery[id], want)
 							}
