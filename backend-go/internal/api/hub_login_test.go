@@ -3,11 +3,14 @@ package api_test
 // Logging in through the family hub, and the people the hub gives the inventory. Invented people.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -74,6 +77,32 @@ func slowPeople(answer hub.Transport) hub.Transport {
 		}
 		return answer(path, headers)
 	}
+}
+
+// refreshHeldAfterFetching starts another request's refresh that has fetched the people and is slow to finish; what the
+// hub hears from now on, it doesn't have. finish lets it end.
+func refreshHeldAfterFetching(t *testing.T, w *apitest.World) (finish func()) {
+	t.Helper()
+	entered, release, ended := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	var once sync.Once
+	w.Client.Transport = func(path string, headers map[string]string) (int, []byte, error) {
+		status, body, err := w.Hub.Transport(path, headers)
+		if strings.HasSuffix(path, "/people") {
+			once.Do(func() { close(entered); <-release })
+		}
+		return status, body, err
+	}
+	go func() {
+		_, err := w.People.Refresh(context.Background(), hub.Login{Token: fakehub.Token(admin)}, true)
+		ended <- err
+	}()
+	<-entered
+	t.Cleanup(func() {
+		if err := <-ended; err != nil {
+			t.Errorf("the other request's refresh: %v", err)
+		}
+	})
+	return func() { close(release) }
 }
 
 // Logging in
@@ -558,7 +587,7 @@ func TestTheRoutineRefreshDoesNotHoldUpTheRequest(t *testing.T) {
 	w.Hub.Add("Mia", "CHILD")
 	wantStatus(t, me(w, bearerOf("Mia")), 200)
 	// That request's own refresh beside it is done before the hub changes
-	w.People.WaitForRunning(5 * time.Second)
+	w.People.WaitForRunning(t.Context(), 5*time.Second)
 	w.Hub.Rename("Mia", "Mira")
 	release := make(chan struct{})
 	w.Client.Transport = func(path string, headers map[string]string) (int, []byte, error) {
@@ -578,7 +607,7 @@ func TestTheRoutineRefreshDoesNotHoldUpTheRequest(t *testing.T) {
 	}
 	// Answered before the hub did: the people are refreshed afterwards
 	close(release)
-	w.People.WaitForRunning(5 * time.Second)
+	w.People.WaitForRunning(t.Context(), 5*time.Second)
 	var n int
 	if err := w.DB.QueryRow("SELECT count(*) FROM users WHERE name = 'Mira'").Scan(&n); err != nil {
 		t.Fatal(err)
@@ -592,11 +621,11 @@ func TestAHubThatListsNoPeopleNowDoesntFailTheRequest(t *testing.T) {
 	w := apitest.New(t)
 	w.People.InBackground = true
 	me(w, bearerOf(admin))
-	w.People.WaitForRunning(5 * time.Second)
+	w.People.WaitForRunning(t.Context(), 5*time.Second)
 	w.People.Forget()
 	w.Client.Transport = peopleDown(w, nil)
 	wantStatus(t, me(w, bearerOf(admin)), 200)
-	w.People.WaitForRunning(5 * time.Second)
+	w.People.WaitForRunning(t.Context(), 5*time.Second)
 }
 
 // When the routine refresh is due, a change that can't wait must not be lost to it: one refresh runs at a time, and the
@@ -615,17 +644,125 @@ func TestARoleChangeCountsAtOnceWhenTheRoutineRefreshIsDue(t *testing.T) {
 	}
 }
 
-// The same when another request's refresh is running: the old role isn't answered, the request waits for it.
+// The same when another request's refresh is running that asked the hub before the change: its people still have the old
+// role, so the request waits for it and then asks the hub itself.
 func TestARoleChangeWaitsForARunningRefresh(t *testing.T) {
 	w := apitest.New(t)
 	headers := w.AddPerson("Mama", "PARENT")
 	wantStatus(t, me(w, headers), 200)
-	w.People.InBackground = true
+	finish := refreshHeldAfterFetching(t, w)
 	w.Hub.SetRole("Mama", "CHILD")
-	w.Client.Transport = slowPeople(w.Hub.Transport)
-	w.People.RefreshSoon(hub.Login{Token: fakehub.Token(admin)})
+	time.AfterFunc(100*time.Millisecond, finish)
 	if got := me(w, headers).JSON()["role"]; got != "CHILD" {
 		t.Fatalf("role = %v", got)
+	}
+}
+
+// And someone new, whose access the running refresh didn't see yet, isn't told "no access".
+func TestANewPersonWaitsForARefreshFromBeforeTheirAccess(t *testing.T) {
+	w := apitest.New(t)
+	finish := refreshHeldAfterFetching(t, w)
+	headers := w.AddPerson("Mia", "CHILD")
+	time.AfterFunc(100*time.Millisecond, finish)
+	wantStatus(t, me(w, headers), 200)
+}
+
+// Several requests at once while the hub's people can't be fetched: none of them may take another one's failed refresh
+// for a good one and go on with what is kept here.
+func TestRequestsAtOnceWhileTheHubFailsAreAll503(t *testing.T) {
+	for _, c := range []struct {
+		name, path string
+		// change is what the people kept here don't have yet; it returns who asks
+		change func(w *apitest.World) apitest.Headers
+	}{
+		{"role changed", "/api/me", func(w *apitest.World) apitest.Headers {
+			headers := w.AddPerson("Mama", "PARENT")
+			wantStatus(t, me(w, headers), 200)
+			w.Hub.SetRole("Mama", "CHILD")
+			return headers
+		}},
+		{"someone new", "/api/me", func(w *apitest.World) apitest.Headers { return w.AddPerson("Mia", "CHILD") }},
+		{"the people list", "/api/users", func(w *apitest.World) apitest.Headers {
+			w.AddPerson("Lena", "CHILD")
+			return bearerOf(admin)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := apitest.New(t)
+			headers := c.change(w)
+			w.People.InBackground = true
+			w.Client.Transport = slowPeople(peopleDown(w, nil))
+			answers := make([]*apitest.Response, 5)
+			var wg sync.WaitGroup
+			for i := range answers {
+				wg.Go(func() { answers[i] = w.Get(c.path, headers) })
+			}
+			wg.Wait()
+			for _, r := range answers {
+				if r.Status != 503 || r.Detail() != "hub_unavailable" {
+					t.Errorf("got %d %s, want 503 hub_unavailable", r.Status, r.Body)
+				}
+			}
+		})
+	}
+}
+
+// The hub says another role than the row, but lists no one for this login: the row can't be settled. The request gets
+// the lower of the two roles, and the row stays.
+func TestTheLowerRoleCountsWhenTheHubListsNoOne(t *testing.T) {
+	for _, c := range []struct{ here, hub string }{{"PARENT", "CHILD"}, {"CHILD", "PARENT"}} {
+		t.Run(c.here+" here, "+c.hub+" in the hub", func(t *testing.T) {
+			w := apitest.New(t)
+			headers := w.AddPerson("Mama", c.here)
+			wantStatus(t, me(w, headers), 200)
+			w.Hub.SetRole("Mama", c.hub)
+			w.Client.Transport = func(path string, h map[string]string) (int, []byte, error) {
+				if strings.HasSuffix(path, "/people") {
+					return 403, nil, nil
+				}
+				return w.Hub.Transport(path, h)
+			}
+			r := me(w, headers)
+			wantStatus(t, r, 200)
+			if got := r.JSON()["role"]; got != "CHILD" {
+				t.Errorf("role = %v, want CHILD", got)
+			}
+			var kept string
+			if err := w.DB.QueryRow("SELECT role FROM users WHERE name = 'Mama'").Scan(&kept); err != nil || kept != c.here {
+				t.Errorf("the row's role = %q, %v; want %s", kept, err, c.here)
+			}
+		})
+	}
+}
+
+// When the hub did list the people, the row counts, also where the login (kept up to a minute) says another role.
+func TestTheRowCountsWhenThePeopleWereApplied(t *testing.T) {
+	w := apitest.New(t)
+	headers := w.AddPerson("Mama", "CHILD")
+	wantStatus(t, me(w, headers), 200)
+	w.Hub.Edit("Mama", func(p *hub.Person) { p.Role = "PARENT" }) // the login kept here still says CHILD
+	if _, err := w.People.Refresh(context.Background(), hub.Login{Token: fakehub.Token(admin)}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := me(w, headers).JSON()["role"]; got != "PARENT" {
+		t.Fatalf("role = %v", got)
+	}
+}
+
+// A client that hangs up while its login is looked up is no fault of the app (as apierr has it), so no error is logged.
+func TestAClientHangingUpDuringTheLoginIsNoErrorInTheLog(t *testing.T) {
+	w := apitest.New(t)
+	var logged bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	ctx, hangUp := context.WithCancel(context.Background())
+	hangUp()
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/me", nil)
+	req.Header.Set("Authorization", bearerOf(admin)["Authorization"])
+	w.Handler.ServeHTTP(httptest.NewRecorder(), req)
+	if out := logged.String(); !strings.Contains(out, "level=DEBUG") || strings.Contains(out, "level=ERROR") {
+		t.Fatalf("logged %q, want a debug line and no error", out)
 	}
 }
 

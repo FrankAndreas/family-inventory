@@ -49,12 +49,12 @@ func New(status int, code string, params map[string]any) error {
 	return &Error{Status: status, Detail: detail}
 }
 
-// Write answers err where no handler returns it (a middleware): an *Error as it is, anything else as Huma's 500
-// (without the error's text: the caller logs it).
+// Write answers err where no handler returns it (a middleware): an *Error as it is, anything else as Huma's 500,
+// logged with its text (newError), which the answer doesn't have.
 func Write(api huma.API, ctx huma.Context, err error) {
 	var e *Error
 	if !errors.As(err, &e) {
-		_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "unexpected error occurred")
+		_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "unexpected error occurred", err)
 		return
 	}
 	for name, values := range e.Headers {
