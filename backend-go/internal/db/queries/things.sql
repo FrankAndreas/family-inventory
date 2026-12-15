@@ -16,3 +16,28 @@ SELECT * FROM thing_fields WHERE thing_id IN (sqlc.slice(thing_ids)) ORDER BY th
 
 -- name: UsersByIDs :many
 SELECT * FROM users WHERE id IN (sqlc.slice(ids));
+
+-- Every column, in the table's order: the parameters are a q.Thing.
+-- name: InsertThing :exec
+INSERT INTO things (id, name, manufacturer, model, shop, location, notes, owner_id, visibility, purchase_date, price_cents,
+  price_entered_by, price_public, warranty_until, disposed_on, cover_id, created_by, created_at, updated_at, deleted_at,
+  budget_transaction_id, budget_item_id, budget_asset_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateThing :exec
+UPDATE things SET name = ?, manufacturer = ?, model = ?, shop = ?, location = ?, notes = ?, owner_id = ?, visibility = ?,
+  purchase_date = ?, price_cents = ?, price_entered_by = ?, price_public = ?, warranty_until = ?, disposed_on = ?,
+  cover_id = ?, updated_at = ?
+WHERE id = ?;
+
+-- name: ThingToBin :exec
+UPDATE things SET deleted_at = ?, updated_at = ? WHERE id = ?;
+
+-- name: DisposeThing :exec
+UPDATE things SET disposed_on = ?, updated_at = ? WHERE id = ?;
+
+-- name: DeleteFieldsOfThing :exec
+DELETE FROM thing_fields WHERE thing_id = ?;
+
+-- name: InsertThingField :exec
+INSERT INTO thing_fields (thing_id, position, label, value) VALUES (?, ?, ?, ?);

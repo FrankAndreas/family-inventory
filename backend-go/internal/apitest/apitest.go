@@ -274,3 +274,13 @@ func (w *World) AddPerson(name, role string) Headers {
 
 // RemoveFromHub: the hub no longer lists the person for the inventory; their data stays here, hidden.
 func (w *World) RemoveFromHub(name string) { w.Hub.RemoveAccess(name) }
+
+// CreateThing is a thing added through the API by the person behind headers: its JSON as the app answers it.
+func (w *World) CreateThing(headers Headers, fields map[string]any) map[string]any {
+	w.t.Helper()
+	r := w.Do(http.MethodPost, "/api/things", fields, headers, CSRF)
+	if r.Status != http.StatusCreated {
+		w.t.Fatalf("adding %v: %d %s", fields, r.Status, r.Body)
+	}
+	return r.JSON()
+}

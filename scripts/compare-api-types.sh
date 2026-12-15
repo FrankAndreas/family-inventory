@@ -3,6 +3,8 @@
 # output (into a temporary file, with the frontend's own openapi-typescript), strips the comments from it and from
 # the frontend's, and diffs the two. An empty diff means the frontend's types fit the Go API.
 # Every difference is fixed in the Go types and tags, never in the frontend.
+# Limits (lengths, numbers) and formats (date, date-time) are not compared: the generated types carry them at most in
+# their comments.
 #
 # Huma writes a schema's properties in alphabetical order, FastAPI in the order of the fields, so both sides are
 # generated with --alphabetize, the frontend's from frontend/openapi.json: the snapshot its apiSchema.ts is generated
@@ -39,6 +41,14 @@ strip() {
 }
 strip "$tmp/go.ts" > "$tmp/go.stripped.ts"
 strip "$tmp/frontend.ts" > "$tmp/frontend.stripped.ts"
+
+# Two empty files would be "equal"
+for side in go frontend; do
+    if [ ! -s "$tmp/$side.stripped.ts" ]; then
+        echo "$0: nothing left to compare of $side.ts: did openapi-typescript's output change?" >&2
+        exit 1
+    fi
+done
 
 if diff -u --label frontend/src/apiSchema.ts --label "Go backend" "$tmp/frontend.stripped.ts" "$tmp/go.stripped.ts"; then
     echo "The Go API's types match the frontend's ($($full && echo whole file || echo components))."

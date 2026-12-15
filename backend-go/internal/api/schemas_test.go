@@ -117,8 +117,8 @@ func TestThingPatchTakesNullOnlyForWhatCanBeEmpty(t *testing.T) {
 		if status != want {
 			t.Errorf("%s null: %d %s, want %d", key, status, answer, want)
 		}
-		if want == refused && !strings.Contains(answer, fmt.Sprintf(`"loc":["body",%q]`, key)) {
-			t.Errorf("%s null: the answer doesn't name it: %s", key, answer)
+		if want == refused && !strings.Contains(answer, fmt.Sprintf(`"loc":["body",%q],"msg":"must not be null"`, key)) {
+			t.Errorf("%s null: the answer doesn't say so: %s", key, answer)
 		}
 		// The document says the same
 		if nullable := schema.Properties[key].Nullable; nullable != (want == taken) {
@@ -307,6 +307,30 @@ func TestRefusalsDontRepeatWhatWasSent(t *testing.T) {
 		}
 		if strings.Contains(answer, "geheim") || strings.Contains(answer, "4711") {
 			t.Errorf("%s: the answer repeats it: %s", body, answer)
+		}
+	}
+}
+
+// An enum's schema is a component of its own: its refusal has a text too, as all the others have.
+func TestARefusedEnumValueSaysWhatIsAllowed(t *testing.T) {
+	_, visibility, _ := taking[ThingPatch](t)(`{"visibility": "geheim"}`)
+	_, kind, _ := taking[AttachmentPatch](t)(`{"kind": "geheim"}`)
+	for what, c := range map[string]struct{ answer, allowed string }{
+		"visibility": {visibility, "ALL, PARENTS, ONLY_ME"},
+		"kind":       {kind, "PHOTO, MANUAL, RECEIPT, WARRANTY, OTHER"},
+	} {
+		var refusal struct {
+			Detail []struct {
+				Loc []string `json:"loc"`
+				Msg string   `json:"msg"`
+			} `json:"detail"`
+		}
+		if err := json.Unmarshal([]byte(c.answer), &refusal); err != nil || len(refusal.Detail) != 1 {
+			t.Fatalf("%s: %v %s", what, err, c.answer)
+		}
+		entry := refusal.Detail[0]
+		if !slices.Equal(entry.Loc, []string{"body", what}) || !strings.Contains(entry.Msg, c.allowed) {
+			t.Errorf("%s: %s, want a message with %q", what, c.answer, c.allowed)
 		}
 	}
 }

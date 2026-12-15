@@ -7,8 +7,35 @@ package q
 
 import (
 	"context"
+	"database/sql"
 	"strings"
+
+	"github.com/frankandreas/family-inventory/backend/internal/db"
 )
+
+const deleteFieldsOfThing = `-- name: DeleteFieldsOfThing :exec
+DELETE FROM thing_fields WHERE thing_id = ?
+`
+
+func (q *Queries) DeleteFieldsOfThing(ctx context.Context, thingID string) error {
+	_, err := q.db.ExecContext(ctx, deleteFieldsOfThing, thingID)
+	return err
+}
+
+const disposeThing = `-- name: DisposeThing :exec
+UPDATE things SET disposed_on = ?, updated_at = ? WHERE id = ?
+`
+
+type DisposeThingParams struct {
+	DisposedOn db.NullDate
+	UpdatedAt  db.Time
+	ID         string
+}
+
+func (q *Queries) DisposeThing(ctx context.Context, arg DisposeThingParams) error {
+	_, err := q.db.ExecContext(ctx, disposeThing, arg.DisposedOn, arg.UpdatedAt, arg.ID)
+	return err
+}
 
 const fieldsOfThings = `-- name: FieldsOfThings :many
 SELECT id, thing_id, position, label, value FROM thing_fields WHERE thing_id IN (/*SLICE:thing_ids*/?) ORDER BY thing_id, position, id
@@ -53,6 +80,90 @@ func (q *Queries) FieldsOfThings(ctx context.Context, thingIds []string) ([]Thin
 	return items, nil
 }
 
+const insertThing = `-- name: InsertThing :exec
+INSERT INTO things (id, name, manufacturer, model, shop, location, notes, owner_id, visibility, purchase_date, price_cents,
+  price_entered_by, price_public, warranty_until, disposed_on, cover_id, created_by, created_at, updated_at, deleted_at,
+  budget_transaction_id, budget_item_id, budget_asset_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertThingParams struct {
+	ID                  string
+	Name                string
+	Manufacturer        sql.NullString
+	Model               sql.NullString
+	Shop                sql.NullString
+	Location            sql.NullString
+	Notes               sql.NullString
+	OwnerID             sql.NullInt64
+	Visibility          string
+	PurchaseDate        db.NullDate
+	PriceCents          sql.NullInt64
+	PriceEnteredBy      sql.NullInt64
+	PricePublic         bool
+	WarrantyUntil       db.NullDate
+	DisposedOn          db.NullDate
+	CoverID             sql.NullString
+	CreatedBy           int64
+	CreatedAt           db.Time
+	UpdatedAt           db.Time
+	DeletedAt           db.NullTime
+	BudgetTransactionID sql.NullString
+	BudgetItemID        sql.NullString
+	BudgetAssetID       sql.NullString
+}
+
+// Every column, in the table's order: the parameters are a q.Thing.
+func (q *Queries) InsertThing(ctx context.Context, arg InsertThingParams) error {
+	_, err := q.db.ExecContext(ctx, insertThing,
+		arg.ID,
+		arg.Name,
+		arg.Manufacturer,
+		arg.Model,
+		arg.Shop,
+		arg.Location,
+		arg.Notes,
+		arg.OwnerID,
+		arg.Visibility,
+		arg.PurchaseDate,
+		arg.PriceCents,
+		arg.PriceEnteredBy,
+		arg.PricePublic,
+		arg.WarrantyUntil,
+		arg.DisposedOn,
+		arg.CoverID,
+		arg.CreatedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.DeletedAt,
+		arg.BudgetTransactionID,
+		arg.BudgetItemID,
+		arg.BudgetAssetID,
+	)
+	return err
+}
+
+const insertThingField = `-- name: InsertThingField :exec
+INSERT INTO thing_fields (thing_id, position, label, value) VALUES (?, ?, ?, ?)
+`
+
+type InsertThingFieldParams struct {
+	ThingID  string
+	Position int64
+	Label    string
+	Value    string
+}
+
+func (q *Queries) InsertThingField(ctx context.Context, arg InsertThingFieldParams) error {
+	_, err := q.db.ExecContext(ctx, insertThingField,
+		arg.ThingID,
+		arg.Position,
+		arg.Label,
+		arg.Value,
+	)
+	return err
+}
+
 const thingByID = `-- name: ThingByID :one
 SELECT id, name, manufacturer, model, shop, location, notes, owner_id, visibility, purchase_date, price_cents, price_entered_by, price_public, warranty_until, disposed_on, cover_id, created_by, created_at, updated_at, deleted_at, budget_transaction_id, budget_item_id, budget_asset_id FROM things WHERE id = ?
 `
@@ -86,6 +197,71 @@ func (q *Queries) ThingByID(ctx context.Context, id string) (Thing, error) {
 		&i.BudgetAssetID,
 	)
 	return i, err
+}
+
+const thingToBin = `-- name: ThingToBin :exec
+UPDATE things SET deleted_at = ?, updated_at = ? WHERE id = ?
+`
+
+type ThingToBinParams struct {
+	DeletedAt db.NullTime
+	UpdatedAt db.Time
+	ID        string
+}
+
+func (q *Queries) ThingToBin(ctx context.Context, arg ThingToBinParams) error {
+	_, err := q.db.ExecContext(ctx, thingToBin, arg.DeletedAt, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const updateThing = `-- name: UpdateThing :exec
+UPDATE things SET name = ?, manufacturer = ?, model = ?, shop = ?, location = ?, notes = ?, owner_id = ?, visibility = ?,
+  purchase_date = ?, price_cents = ?, price_entered_by = ?, price_public = ?, warranty_until = ?, disposed_on = ?,
+  cover_id = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdateThingParams struct {
+	Name           string
+	Manufacturer   sql.NullString
+	Model          sql.NullString
+	Shop           sql.NullString
+	Location       sql.NullString
+	Notes          sql.NullString
+	OwnerID        sql.NullInt64
+	Visibility     string
+	PurchaseDate   db.NullDate
+	PriceCents     sql.NullInt64
+	PriceEnteredBy sql.NullInt64
+	PricePublic    bool
+	WarrantyUntil  db.NullDate
+	DisposedOn     db.NullDate
+	CoverID        sql.NullString
+	UpdatedAt      db.Time
+	ID             string
+}
+
+func (q *Queries) UpdateThing(ctx context.Context, arg UpdateThingParams) error {
+	_, err := q.db.ExecContext(ctx, updateThing,
+		arg.Name,
+		arg.Manufacturer,
+		arg.Model,
+		arg.Shop,
+		arg.Location,
+		arg.Notes,
+		arg.OwnerID,
+		arg.Visibility,
+		arg.PurchaseDate,
+		arg.PriceCents,
+		arg.PriceEnteredBy,
+		arg.PricePublic,
+		arg.WarrantyUntil,
+		arg.DisposedOn,
+		arg.CoverID,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
 }
 
 const usersByIDs = `-- name: UsersByIDs :many
