@@ -11,7 +11,9 @@ then runs this, a mode at a time):
 Compared are the status, all headers but IGNORED_HEADERS and the body. Between two sessions ids are numbered in the order
 they appear, times are reduced to their shape (and a thing's updated_at to whether it moved), ETag and Last-Modified to
 being there, pictures are compared by type, size (± 1 px) and the colours of their corners, request validation (422) by
-status and the `Value error, <code>` codes. The answers that differ on purpose are listed in ALLOWED, each for one step only.
+status, the `Value error, <code>` codes and the places (loc). What that leaves out is checked on each side by itself
+(faults): a time lies within the session, in UTC, and an attachment's size is its file's. The answers that differ on
+purpose are listed in ALLOWED, each for one step only.
 Run by the repository's venv (Pillow makes the pictures), from a folder of its own: --state.
 """
 
@@ -26,9 +28,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import pillow_heif
@@ -208,11 +210,26 @@ def look_of(data):
 # --- the session -------------------------------------------------------------------------------------------------
 
 
-class Session:
-    """One backend's run: every answer recorded under its step's name."""
+def utc_now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
-    def __init__(self, base, tokens):
-        self.base, self.tokens = base, tokens
+
+def parts(value):
+    """Every dict in an answer's body."""
+    if isinstance(value, dict):
+        yield value
+    for inner in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+        yield from parts(inner)
+
+
+class Session:
+    """One backend's run: every answer recorded under its step's name. With `fresh` (all data is this session's own) also
+    what `faults` needs: when the session began and the answer came, and the length of each attachment's file, read as
+    soon as the attachment is first answered."""
+
+    def __init__(self, base, tokens, fresh=False):
+        self.base, self.tokens, self.fresh = base, tokens, fresh
+        self.began, self.lengths = utc_now(), {}
         self.records = []
 
     def call(self, step, who, method, path, body=None, headers=None, content_type="application/json"):
@@ -239,8 +256,18 @@ class Session:
             record["headers"].pop("content-length", None)
         else:
             record["body"] = answer.decode("latin-1")
+        if self.fresh:
+            record["between"] = [self.began.isoformat(), utc_now().isoformat()]
+            for part in parts(record.get("body")):
+                if "content_type" in part and "size" in part and part["id"] not in self.lengths:
+                    got, _, file = request("GET", f"{self.base}/api/attachments/{part['id']}", headers=sent)
+                    self.lengths[part["id"]] = len(file) if got == 200 else f"none, but {got}"
+            record["lengths"] = dict(self.lengths)
         self.records.append(record)
         return record.get("body")
+
+    def etag_of(self, step):
+        return next(r for r in self.records if r["step"] == step)["headers"].get("etag", "")
 
     def upload(self, step, who, thing, kind, name, data, mime, **more):
         fields = {} if kind is None else {"kind": kind}
@@ -257,7 +284,7 @@ ABSENT = "00000000-0000-4000-8000-000000000000"
 
 
 def run(base, tokens, hub):
-    s = Session(base, tokens)
+    s = Session(base, tokens, fresh=True)
     today = date.today()
 
     def day(offset):
@@ -427,6 +454,14 @@ def run(base, tokens, hub):
     s.files_of("malformed", "Pat", {"id": "not-an-id"})
     for wanted in ("bytes=0-9", "bytes=20-", "bytes=-5", "bytes=999999-"):
         s.call(f"range {wanted}", "Pat", "GET", f"/api/attachments/{manual['id']}", headers={"Range": wanted})
+
+    # Asking only whether a file changed
+    s.call("unchanged manual", "Pat", "GET", f"/api/attachments/{manual['id']}",
+           headers={"If-None-Match": s.etag_of("manual as Pat: file")})
+    s.call("changed manual", "Pat", "GET", f"/api/attachments/{manual['id']}", headers={"If-None-Match": '"another"'})
+    for who in ("Pat" + OUTSIDE, "Kim"):
+        s.call(f"unchanged receipt as {who}", who, "GET", f"/api/attachments/{hidden['id']}",
+               headers={"If-None-Match": s.etag_of("hidden as Pat: file")})
 
     # The cover, and the files' kinds
     patch("cover", "Pat", washer, {"cover_id": photo["id"]})
@@ -621,10 +656,12 @@ def read_everything(base, tokens):
 
 @dataclass
 class Normaliser:
-    """Makes one backend's answers comparable with the other's; keeps the numbers given to its ids."""
+    """Makes one backend's answers comparable with the other's; keeps the numbers given to its ids. For a step in ALLOWED
+    (aside) it keeps nothing: there may be more ids on one side."""
 
     uuids: dict
     updated: dict
+    aside: bool = False
 
     def value(self, value):
         if isinstance(value, dict):
@@ -634,13 +671,16 @@ class Normaliser:
             if "updated_at" in value:
                 # Whether the thing counts as changed since it was last answered
                 before = self.updated.get(value["id"])
-                self.updated[value["id"]] = value["updated_at"]
+                if not self.aside:
+                    self.updated[value["id"]] = value["updated_at"]
                 out["updated_at"] += " (moved)" if before not in (None, value["updated_at"]) else ""
             return out
         if isinstance(value, list):
             return [self.value(v) for v in value]
         if isinstance(value, str):
             if UUID.match(value):
+                if self.aside:
+                    return self.uuids.get(value, "<new uuid>")
                 return self.uuids.setdefault(value, f"<uuid{len(self.uuids) + 1}>")
             if m := TIME.match(value):
                 # The shape stays: FastAPI writes microseconds (6 digits) only when they are not zero
@@ -658,83 +698,128 @@ class Normaliser:
             out["headers"]["content-length"] = "<bytes of a picture>"
         body = record.get("body")
         if record["status"] == 422 and isinstance(body, dict) and isinstance(body.get("detail"), list):
-            # Request validation: the status and the codes the page reads (Value error, <code>), not Pydantic's wording
+            # Request validation: the status, the codes the page reads (Value error, <code>) and the places, not
+            # Pydantic's wording
             out["codes"] = sorted(m.group(1) for e in body["detail"]
                                   if (m := re.search(r"Value error, (\w+)", str(e.get("msg", "")))))
+            out["loc"] = sorted((e.get("loc") for e in body["detail"]), key=str)
         elif "body" in record:
             out["body"] = self.value(body)
         return out
 
 
 def normalised(records):
-    """step -> its comparable answer. An allowed difference numbers its ids for itself: they may be more on one side."""
+    """step -> its comparable answer."""
     kept = Normaliser({}, {})
     out = {}
     for record in records:
         assert record["step"] not in out, f"two steps are called {record['step']}"
-        n = Normaliser(dict(kept.uuids), dict(kept.updated)) if record["step"] in ALLOWED else kept
-        out[record["step"]] = n.record(record)
+        out[record["step"]] = Normaliser(kept.uuids, kept.updated, aside=record["step"] in ALLOWED).record(record)
     return out
 
 
-def differences(a, b, path=""):
+def faults(records):
+    """What is wrong in one backend's fresh session by itself: a time that isn't of this session (in UTC), a size that
+    isn't the file's."""
+    found = []
+
+    def within(record, name, moment, start):
+        _, end = map(datetime.fromisoformat, record["between"])
+        if not start <= moment <= end:
+            found.append(f"{record['step']}: {name} {moment} is not between {start} and {end} (UTC)")
+
+    for record in records:
+        start = datetime.fromisoformat(record["between"][0])
+        if written := record["headers"].get("last-modified"):
+            within(record, "Last-Modified", parsedate_to_datetime(written).replace(tzinfo=None), start.replace(microsecond=0))
+        for part in parts(record.get("body")):
+            for name, value in part.items():
+                if not isinstance(value, str) or not TIME.match(value):
+                    continue
+                moment = datetime.fromisoformat(value)
+                if name == "purge_on":
+                    if moment != datetime.fromisoformat(part["deleted_at"]) + timedelta(days=30):
+                        found.append(f"{record['step']}: purge_on {value} is not 30 days after {part['deleted_at']}")
+                else:
+                    within(record, name, moment, start)
+            if "content_type" in part and "size" in part and part["size"] != record["lengths"][part["id"]]:
+                found.append(f"{record['step']}: size {part['size']}, but the file's is {record['lengths'][part['id']]}")
+    return found
+
+
+def differences(a, b, path="", names=("Python", "Go")):
     """Paths where a and b differ; a picture's size may differ by 1 px, its colours a little."""
     if isinstance(a, dict) and isinstance(b, dict):
         found = []
         for key in sorted(set(a) | set(b)):
             if key not in a:
-                found.append(f"{path}/{key}: only Go has it: {b[key]!r}")
+                found.append(f"{path}/{key}: only {names[1]} has it: {b[key]!r}")
             elif key not in b:
-                found.append(f"{path}/{key}: only Python has it: {a[key]!r}")
+                found.append(f"{path}/{key}: only {names[0]} has it: {a[key]!r}")
             else:
-                found += differences(a[key], b[key], f"{path}/{key}")
+                found += differences(a[key], b[key], f"{path}/{key}", names)
         return found
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return [f"{path}: {len(a)} entries != {len(b)}"]
-        return [d for i, (x, y) in enumerate(zip(a, b)) for d in differences(x, y, f"{path}/{i}")]
+        return [d for i, (x, y) in enumerate(zip(a, b)) for d in differences(x, y, f"{path}/{i}", names)]
     tolerance = 1 if path.startswith("/picture/size/") else 12 if path.startswith("/picture/corners/") else 0
-    if tolerance and abs(a - b) <= tolerance:
+    if type(a) is type(b) and (a == b or tolerance and abs(a - b) <= tolerance):  # 0 is not False, 1 not 1.0
         return []
-    return [] if a == b else [f"{path}: {a!r} != {b!r}"]
+    return [f"{path}: {a!r} != {b!r}"]
 
 
 @dataclass
-class Allowed:
-    """A difference the Go backend has on purpose: exactly these two answers at this step, nothing else."""
+class Answers:
+    """A difference the Go backend has on purpose: at this step exactly these two whole answers. A text names another step
+    of the same backend, whose answer it must be."""
 
     reason: str
-    python: Callable[[dict], bool]
-    go: Callable[[dict, dict], bool]  # the answer, and all of Go's by step
+    python: dict | str
+    go: dict | str
+
+    def wrong(self, a, b, all_a, all_b):
+        python = all_a[self.python] if isinstance(self.python, str) else self.python
+        go = all_b[self.go] if isinstance(self.go, str) else self.go
+        return differences(python, a, names=("what is allowed", "Python")) + differences(go, b, names=("what is allowed", "Go"))
 
 
-def crashed(answer):
-    return answer["status"] == 500 and answer["body"] == "Internal Server Error"
+@dataclass
+class Parts:
+    """A difference the Go backend has on purpose in parts of an answer: path -> exactly these two values (colours may be
+    off by 2). Everything else must be equal."""
+
+    reason: str
+    paths: dict
+
+    def wrong(self, a, b, all_a, all_b):
+        found = []
+        a, b = json.loads(json.dumps([a, b]))
+        for path, expected in self.paths.items():
+            *way, last = path.strip("/").split("/")
+            for answer, want, name in zip((a, b), expected, ("Python", "Go")):
+                for key in way:
+                    answer = answer.get(key, {})
+                have = answer.pop(last, None)
+                if not (not differences(want, have) or path == "/picture/corners" and have and close(have, want)):
+                    found.append(f"{path}: {name} answered {have!r}, allowed is {want!r}")
+        return found + differences(a, b)
+
+
+def close(corners, colour):
+    return all(abs(have - want) <= 2 for corner in corners for have, want in zip(corner, colour, strict=True))
+
+
+def json_answer(status, body):
+    return {"status": status, "headers": {"content-type": "application/json"}, "body": body}
 
 
 def error(status, code):
-    return lambda answer, _=None: answer["status"] == status and answer.get("body") == {"detail": code}
+    return json_answer(status, {"detail": code})
 
 
-def same_as(step):
-    return lambda answer, steps: answer == steps[step]
-
-
-def invalid(answer):
-    return answer["status"] == 422 and answer["codes"] == []
-
-
-def nothing_found(answer):
-    return answer["status"] == 200 and answer["body"] == []
-
-
-def only_colour(colour):
-    return lambda answer, _=None: answer["status"] == 200 and all(
-        abs(have - want) <= 2 for corner in answer["picture"]["corners"] for have, want in zip(corner, colour))
-
-
-def exactly(status, headers, body):
-    return lambda answer, _=None: answer == {"status": status, "headers": headers, "body": body}
+def invalid(*loc):
+    return {"status": 422, "headers": {"content-type": "application/json"}, "codes": [], "loc": [list(loc)]}
 
 
 NOT_SENT = "a filter sent empty counts as not sent; the page never sends one"
@@ -742,39 +827,54 @@ ON_WHITE = "what is transparent becomes white, so black drawings on it stay read
 HIDDEN = "a hidden file is absent, also when its thing is in the bin (Python's answer tells that it exists)"
 NO_TYPE = "an empty answer (204) has no Content-Type"
 PAST_THE_END = "a range past a file's end: Go says so in words, with the file's own headers; status and Content-Range are equal"
+UNCHANGED = "a browser that has the file already gets a 304 (Python sends it again)"
+PLACES = "a 422's places (loc), which the page doesn't read: null is refused twice over, broken JSON without its position"
 PAST_THE_END_HEADERS = {"content-range": f"bytes */{len(PDF)}", "content-type": "text/plain; charset=utf-8"}
+MANUAL_NAME = "inline; filename*=utf-8''Anleitung%20%E2%80%9Eneu%E2%80%9C.pdf"
 ALLOWED = {
-    "upload damaged exif": Allowed(
+    "upload damaged exif": Answers(
         "a photo whose EXIF is damaged is still a photo (Python doesn't take it: Pillow trips over this one, a 500)",
-        crashed,
-        lambda answer, _: answer["status"] == 201 and answer["body"]["content_type"] == "image/jpeg"),
-    "restore: hidden receipt of a binned thing by its owner": Allowed(
+        {"status": 500, "headers": {"content-type": "text/plain; charset=utf-8", "content-length": "21"},
+         "body": "Internal Server Error"},
+        json_answer(201, {
+            "id": "<new uuid>", "kind": "PHOTO", "filename": "x.jpg", "content_type": "image/jpeg",
+            "size": "<bytes of a picture>", "has_thumbnail": True, "uploaded_by": 3, "created_at": "<time.6>"})),
+    "restore: hidden receipt of a binned thing by its owner": Answers(
         HIDDEN, error(409, "thing_in_bin"), error(404, "attachment_not_found")),
-    "restore: receipt of a binned thing outside": Allowed(
+    "restore: receipt of a binned thing outside": Answers(
         HIDDEN, error(409, "thing_in_bin"), error(404, "attachment_not_found")),
-    "restore: file of a hidden binned thing": Allowed(
+    "restore: file of a hidden binned thing": Answers(
         HIDDEN, error(404, "thing_not_found"), error(404, "attachment_not_found")),
-    "things?owner=": Allowed(NOT_SENT, nothing_found, same_as("things Pat again")),
-    "things?warranty=": Allowed(NOT_SENT, invalid, same_as("things Pat again")),
-    "things?disposed=": Allowed(NOT_SENT, invalid, same_as("things Pat again")),
+    "things?owner=": Answers(NOT_SENT, json_answer(200, []), "things Pat again"),
+    "things?warranty=": Answers(NOT_SENT, invalid("query", "warranty"), "things Pat again"),
+    "things?disposed=": Answers(NOT_SENT, invalid("query", "disposed"), "things Pat again"),
+    "unchanged manual": Answers(
+        UNCHANGED, "manual as Pat: file",
+        {"status": 304, "headers": {
+            "cache-control": "private", "content-disposition": MANUAL_NAME, "etag": "<present>",
+            "x-content-type-options": "nosniff"}, "body": ""}),
+    "create refused: null name": Parts(
+        PLACES, {"/loc": ([["body", "name"]], [["body", "name"], ["body", "name"]])}),
+    "create refused: no JSON": Parts(PLACES, {"/loc": ([["body", 1]], [["body"]])}),
 } | {
-    f"glass as {who}: {what}": Allowed(ON_WHITE, only_colour((0, 0, 0)), only_colour((255, 255, 255)))
+    f"glass as {who}: {what}": Parts(ON_WHITE, {"/picture/corners": ((0, 0, 0), (255, 255, 255))})
     for who in READERS for what in ("file", "thumbnail")
 } | {
-    step: Allowed(NO_TYPE, exactly(204, {"content-type": "application/json"}, ""), exactly(204, {}, ""))
+    step: Answers(
+        NO_TYPE, {"status": 204, "headers": {"content-type": "application/json"}, "body": ""},
+        {"status": 204, "headers": {}, "body": ""})
     for step in (
         "away with the damaged photo", "delete: receipt", "delete: own file by child",
         "delete: file of a hidden thing to be", "delete: own file by child again", "delete: lamp", "delete: bike",
         "delete: diary", "delete: secret", "delete: ring",
     )
 } | {
-    "range bytes=999999-": Allowed(
+    "range bytes=999999-": Answers(
         PAST_THE_END,
-        exactly(416, PAST_THE_END_HEADERS | {"content-length": "0"}, ""),
-        exactly(416, PAST_THE_END_HEADERS | {
-            "content-length": "33", "x-content-type-options": "nosniff",
-            "content-disposition": "inline; filename*=utf-8''Anleitung%20%E2%80%9Eneu%E2%80%9C.pdf",
-        }, "invalid range: failed to overlap\n")),
+        {"status": 416, "headers": PAST_THE_END_HEADERS | {"content-length": "0"}, "body": ""},
+        {"status": 416, "headers": PAST_THE_END_HEADERS | {
+            "content-length": "33", "x-content-type-options": "nosniff", "content-disposition": MANUAL_NAME,
+        }, "body": "invalid range: failed to overlap\n"}),
 }
 # Not seen here: the people are refreshed beside a request (the session asks /api/users, which waits, after each change in
 # the hub), and an import is one transaction (a failed one leaves nothing in both backends).
@@ -785,12 +885,13 @@ def compare(python, go):
     a, b = normalised(python), normalised(go)
     found, allowed, steps_of = 0, {}, {}
     for step in a:
-        if (rule := ALLOWED.get(step)) and rule.python(a[step]) and rule.go(b[step], b):
-            allowed[rule.reason] = allowed.get(rule.reason, 0) + 1
-            continue
-        here = differences(a[step], b[step])
-        if not here and step in ALLOWED:
-            here = ["no difference any more, but one is listed in ALLOWED"]
+        if rule := ALLOWED.get(step):
+            # A difference that is gone isn't what is allowed either
+            here = rule.wrong(a[step], b[step], a, b)
+            if not here:
+                allowed[rule.reason] = allowed.get(rule.reason, 0) + 1
+        else:
+            here = differences(a[step], b[step])
         for d in here:
             steps_of.setdefault(d, []).append(step)
         found += len(here)
@@ -801,7 +902,11 @@ def compare(python, go):
     if unknown := set(ALLOWED) - set(a):
         print(f"DIFFERENCE listed in ALLOWED, but no such step: {sorted(unknown)}")
         found += len(unknown)
-    print(f"{len(a)} answers compared, {found} difference(s)")
+    for name, records in (("Python", python), ("Go", go)):
+        for fault in faults(records):
+            print(f"FAULT of {name}, {fault}")
+            found += 1
+    print(f"{len(a)} answers compared, {found} difference(s) or fault(s)")
     return found
 
 
@@ -841,6 +946,9 @@ class Covered:
         self.all_routes = {f"{method.upper()} {path}" for path, methods in paths.items() for method in methods}
         refusal = re.compile(r'(?:api_error\([^"]*|NotFound\(|Forbidden\(|Refused\(|Conflict\(|BudgetUnavailable\()"([a-z_]+)"')
         self.all_codes = {code for file in (ROOT / "backend/app").glob("*.py") for code in refusal.findall(file.read_text())}
+
+        if not self.all_routes or not self.all_codes:
+            sys.exit("no routes in frontend/openapi.json or no error codes in backend/app: the coverage would say nothing")
 
     def note(self, records):
         fixed_first = sorted(self.all_routes, key=lambda route: route.count("{"))
@@ -900,6 +1008,7 @@ def main():
         runs = [run(base, tokens, hub) for base in (args.python, args.go)]
         for records in runs:
             covered.note(records)
+        (args.state / "session.json").write_text(json.dumps(dict(zip(("python", "go"), runs))))
         found = compare(*runs)
         kept.write_text(json.dumps({
             "tokens": tokens, "python": read_everything(args.python, tokens), "go": read_everything(args.go, tokens)}))

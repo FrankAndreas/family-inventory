@@ -19,6 +19,16 @@ go_name() {
     printf '%s\n' "$out"
 }
 
+# A test that is skipped or not built proves nothing
+if grep -rnE '\.Skip(f|Now)?\(|^//go:build|^// \+build' "$root/backend-go" --include='*_test.go'; then
+    echo "a Go test is skipped, or built only sometimes (see above)" >&2
+    exit 1
+fi
+if find "$root/backend-go" -name '*_test.go' | sed 's/_test\.go$//' \
+    | grep -E '/[._][^/]*$|/testdata/|_(linux|windows|darwin|freebsd|amd64|arm64|arm|386)$'; then
+    echo "a Go test file is never built, or only on some systems (see above)" >&2
+    exit 1
+fi
 go_tests="$(grep -rhoE '^func Test[A-Za-z0-9_]+\(t \*testing\.T\)' "$root/backend-go" --include='*_test.go' \
     | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u)"
 

@@ -8,7 +8,8 @@
 #   scripts/contract-check.sh
 # PYTHON: the Python with the backend's packages (default venv/bin/python); HUB_DIR: a family-hub checkout (default:
 # next to this repo); HUB_PYTHON: the Python with the hub's packages (default: HUB_DIR/venv/bin/python);
-# GO_IMAGE: an image of backend-go to use instead of building one. Everything is in a temporary folder, removed at the end.
+# GO_IMAGE: an image of backend-go to use instead of building one; KEEP: a file to keep both sessions' answers in (JSON).
+# Everything is in a temporary folder, removed at the end.
 # Ports 8132 (hub), 8142 (budget), 8102 (Python) and 8103 (Go) must be free.
 set -euo pipefail
 
@@ -23,9 +24,6 @@ go=http://localhost:8103
 container=inventory-contract-backend-go
 image="${GO_IMAGE:-family-inventory-backend-go:contract}"
 
-tmp="$(mktemp -d)"
-hub_pid="" budget_pid="" python_pid=""
-
 stop() {  # a process started here, until it has ended
     [ -n "$1" ] || return 0
     kill "$1" 2>/dev/null || true
@@ -36,15 +34,22 @@ cleanup() {
     stop "$python_pid"; stop "$budget_pid"; stop "$hub_pid"
     rm -rf "$tmp"
 }
-trap cleanup EXIT
-trap 'exit 130' INT TERM
 
+# Before the port check: while it builds, another run could start
+if [ -z "${GO_IMAGE:-}" ]; then
+    docker build -q -t "$image" "$root/backend-go" >/dev/null
+fi
 for port in 8132 8142 8102 8103; do
     if (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
         echo "port $port is taken" >&2
         exit 1
     fi
 done
+# Only now: the container of a run that holds the ports is not this one's to remove
+tmp="$(mktemp -d)"
+hub_pid="" budget_pid="" python_pid=""
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 wait_for() {
     local _
@@ -100,9 +105,6 @@ session() {  # one mode; differences are kept for the end, anything else ends th
     esac
 }
 
-if [ -z "${GO_IMAGE:-}" ]; then
-    docker build -q -t "$image" "$root/backend-go" >/dev/null
-fi
 docker rm -f "$container" >/dev/null 2>&1 || true
 mkdir -p "$tmp/hub" "$tmp/state" "$tmp/data-python" "$tmp/data-go"
 
@@ -144,6 +146,7 @@ start_backends "$tmp/data-python" "$tmp/data-go" "$budget"
 sleep 2
 memory idle
 session session
+[ -z "${KEEP:-}" ] || cp "$tmp/state/session.json" "$KEEP"
 memory "after the session"
 stop_backends
 
