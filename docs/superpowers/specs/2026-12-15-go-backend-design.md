@@ -114,6 +114,9 @@ All are my calls:
    would count the whole download and fail on a slow one. Answers are capped at 25 MB; the budget's own limit is 10 MB.
 4. **Pictures aren't byte-identical** to Pillow's. Tests compare format, orientation, missing metadata and size (± 1 px).
    A JPEG with damaged EXIF is stored, where Pillow refuses it (as in the survey).
+5. **An empty answer (204) has no Content-Type.** Python sends `application/json` with nothing after it.
+6. **A range past a file's end** is a 416 with the same `Content-Range`, but Go says so in words and keeps the file's
+   `nosniff` and `Content-Disposition`; Python's answer is empty.
 
 ### Database and files
 
