@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -44,6 +45,12 @@ var inFormHeader = strings.NewReplacer(`"`, "%22", "\r", "%0D", "\n", "%0A", `\`
 // SendFile uploads a file for the thing, in the page's order of the form: the file, then its kind.
 func (w *World) SendFile(headers Headers, thing map[string]any, kind string, f File) *Response {
 	w.t.Helper()
+	return w.Serve(w.FileRequest(headers, thing, kind, f))
+}
+
+// FileRequest is the request of SendFile, not sent yet.
+func (w *World) FileRequest(headers Headers, thing map[string]any, kind string, f File) *http.Request {
+	w.t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	part, err := form.CreatePart(textproto.MIMEHeader{
@@ -62,13 +69,18 @@ func (w *World) SendFile(headers Headers, thing map[string]any, kind string, f F
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return w.SendForm(headers, thing, form.FormDataContentType(), body.Bytes())
+	return FormRequest(headers, thing, form.FormDataContentType(), &body)
 }
 
 // SendForm is SendFile with the request's body as it is.
 func (w *World) SendForm(headers Headers, thing map[string]any, contentType string, body []byte) *Response {
 	w.t.Helper()
-	return w.send(http.MethodPost, "/api/things/"+thing["id"].(string)+"/attachments", bytes.NewReader(body),
+	return w.Serve(FormRequest(headers, thing, contentType, bytes.NewReader(body)))
+}
+
+// FormRequest is the request of SendForm, not sent yet; the body is read as the handler asks for it.
+func FormRequest(headers Headers, thing map[string]any, contentType string, body io.Reader) *http.Request {
+	return newRequest(http.MethodPost, "/api/things/"+thing["id"].(string)+"/attachments", body,
 		[]Headers{{"Content-Type": contentType}, headers, CSRF})
 }
 
