@@ -95,6 +95,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	})
 	s.registerUsers()
 	s.registerThings()
+	s.registerAttachments()
 	registerSchemas(s.api.OpenAPI())
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux

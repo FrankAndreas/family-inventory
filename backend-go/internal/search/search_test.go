@@ -2,6 +2,7 @@ package search_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,6 +47,8 @@ func TestFoldAsPython(t *testing.T) {
 		"KÜHLschrank": "kuhlschrank",
 		"Café ²":     "cafe 2",
 		"":            "",
+		// Go puts U+034F between more than 30 marks in a row
+		"a" + strings.Repeat("\u0301", 31) + "b": "ab",
 	} {
 		if got := search.Fold(in); got != want {
 			t.Errorf("Fold(%q) = %q, want %q", in, got, want)

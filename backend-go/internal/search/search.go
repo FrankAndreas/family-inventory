@@ -19,8 +19,10 @@ const endingSoonDays = 60
 func Fold(s string) string {
 	decomposed := norm.NFKD.String(s)
 	return pytext.Casefold(strings.Map(func(r rune) rune {
-		if norm.NFKD.PropertiesString(string(r)).CCC() != 0 {
-			return -1 // an accent, or another combining mark
+		// An accent or another combining mark, or the joiner (U+034F) Go's norm puts between more than 30 of them, which
+		// Python doesn't
+		if r == '\u034f' || norm.NFKD.PropertiesString(string(r)).CCC() != 0 {
+			return -1
 		}
 		return r
 	}, decomposed))

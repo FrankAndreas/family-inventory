@@ -16,6 +16,7 @@ import (
 	_ "time/tzdata" // the family's time zone, also where the system has none
 
 	"github.com/frankandreas/family-hub/go/hub"
+	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-inventory/backend/internal/api"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
@@ -48,6 +49,9 @@ func main() {
 func serve(args []string) error {
 	addr, err := serveAddr(args)
 	if err != nil {
+		return err
+	}
+	if err := pictures.Start(); err != nil {
 		return err
 	}
 	conn, err := db.Open(databaseURL())

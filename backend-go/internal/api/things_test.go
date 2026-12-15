@@ -434,31 +434,19 @@ func TestAChildSendingTheSwitchAsItIsChangesNothingOfThePrice(t *testing.T) {
 	wantError(t, patch(w, c, gift, fields{"price_public": false}), 403, "parents_only")
 }
 
-// insertFile stores a file's row for the thing. Uploading comes with Task 8.
-func insertFile(t *testing.T, w *apitest.World, thing fields, id, kind string, thumbnail bool, deletedAt any) {
-	t.Helper()
-	if _, err := w.DB.Exec(`INSERT INTO attachments
-			(id, thing_id, kind, filename, content_type, size, has_thumbnail, uploaded_by, created_at, deleted_at)
-		VALUES (?, ?, ?, 'foto.jpg', 'image/jpeg', 5, ?, 1, '2026-10-30 12:00:00.000000', ?)`,
-		id, thing["id"], kind, thumbnail, deletedAt); err != nil {
-		t.Fatal(err)
-	}
-}
-
+// A picture alone is not enough: filed as a photo, not in the bin, and the thing's own.
 func TestTheCoverIsAPhotoOfTheThing(t *testing.T) {
 	w := apitest.New(t)
 	a := w.Login(admin)
 	thing, other := w.CreateThing(a, fields{"name": "Velo"}), w.CreateThing(a, fields{"name": "Helm"})
-	insertFile(t, w, thing, "photo", "PHOTO", true, nil)
-	insertFile(t, w, thing, "no-thumbnail", "PHOTO", false, nil)
-	insertFile(t, w, thing, "manual", "MANUAL", true, nil)
-	insertFile(t, w, thing, "binned", "PHOTO", true, "2026-10-30 13:00:00.000000")
-	insertFile(t, w, other, "others", "PHOTO", true, nil)
-	for _, wrong := range []string{"no-thumbnail", "manual", "binned", "others", "no-such-file", ""} {
+	photo, binned := w.Upload(a, thing, "PHOTO", false), w.Upload(a, thing, "PHOTO", false)
+	wantStatus(t, deleteFile(w, a, binned), http.StatusNoContent)
+	manual, others := w.Upload(a, thing, "MANUAL", false), w.Upload(a, other, "PHOTO", false)
+	for _, wrong := range []any{manual["id"], binned["id"], others["id"], "no-such-file", ""} {
 		wantError(t, patch(w, a, thing, fields{"cover_id": wrong}), 400, "cover_not_a_photo")
 	}
-	wantError(t, post(w, a, fields{"name": "Neu", "cover_id": "photo"}), 400, "cover_not_a_photo")
-	wantFields(t, patched(t, w, a, thing, fields{"cover_id": "photo"}), fields{"cover_id": "photo"})
+	wantError(t, post(w, a, fields{"name": "Neu", "cover_id": photo["id"]}), 400, "cover_not_a_photo")
+	wantFields(t, patched(t, w, a, thing, fields{"cover_id": photo["id"]}), fields{"cover_id": photo["id"]})
 	wantFields(t, patched(t, w, a, thing, fields{"cover_id": nil}), fields{"cover_id": nil})
 }
 

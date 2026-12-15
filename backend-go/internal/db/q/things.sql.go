@@ -13,6 +13,20 @@ import (
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 )
 
+const clearCover = `-- name: ClearCover :exec
+UPDATE things SET cover_id = NULL, updated_at = ? WHERE id = ?
+`
+
+type ClearCoverParams struct {
+	UpdatedAt db.Time
+	ID        string
+}
+
+func (q *Queries) ClearCover(ctx context.Context, arg ClearCoverParams) error {
+	_, err := q.db.ExecContext(ctx, clearCover, arg.UpdatedAt, arg.ID)
+	return err
+}
+
 const deleteFieldsOfThing = `-- name: DeleteFieldsOfThing :exec
 DELETE FROM thing_fields WHERE thing_id = ?
 `
