@@ -25,6 +25,9 @@ jobs:
             image: ghcr.io/frankandreas/family-inventory/backend
           - component: frontend
             image: ghcr.io/frankandreas/family-inventory/frontend
+          # The Go backend, next to the Python one for now (README_DOCKER.md, "Trying the Go backend")
+          - component: backend-go
+            image: ghcr.io/frankandreas/family-inventory/backend-go
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4

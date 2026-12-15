@@ -80,9 +80,9 @@ start_backends() {
     python_pid=$!
     local setting options=()
     for setting in "${settings[@]}"; do options+=(-e "$setting"); done
-    # The folder as compose mounts it; GOMEMLIMIT stays unset, as in compose
+    # The folder and GOMEMLIMIT as in compose
     docker run -d --name "$container" --network host --user "$(id -u):$(id -g)" -v "$2:/app/data" "${options[@]}" \
-        -e DATABASE_URL=sqlite:///./data/inventory.db -e DATA_DIR=./data "$image" serve --port 8103 >/dev/null
+        -e DATABASE_URL=sqlite:///./data/inventory.db -e DATA_DIR=./data -e GOMEMLIMIT=64MiB "$image" serve --port 8103 >/dev/null
     wait_for "$py/health"
     wait_for "$go/health"
 }
