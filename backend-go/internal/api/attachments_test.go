@@ -672,6 +672,15 @@ func TestAPdfCanBeReadInParts(t *testing.T) {
 		t.Errorf("%d %q, want 206 %q", got.Status, got.Body, "%PDF-")
 	}
 	wantFileHeaders(t, got)
+
+	// Going on with a download: the part of the file it was, the whole of another one
+	tag := got.Header.Get("ETag")
+	if tag == "" || tag != w.Get(filePath(pdf), a).Header.Get("ETag") {
+		t.Errorf("ETag %q, want the same for every answer", tag)
+	}
+	rest := apitest.Headers{"Range": "bytes=5-", "If-Range": tag}
+	wantStatus(t, w.Get(filePath(pdf), a, rest), http.StatusPartialContent)
+	wantStatus(t, w.Get(filePath(pdf), a, rest.With(apitest.Headers{"If-Range": `"another"`})), http.StatusOK)
 }
 
 // Asking only whether a receipt changed, or for a part of it, tells no more than asking for it.
@@ -681,15 +690,16 @@ func TestAHiddenReceiptIs404AlsoToAConditionalRequest(t *testing.T) {
 	receipt := w.Upload(a, w.CreateThing(a, fields{"name": "Velo", "owner_id": idOf(w, c)}), "RECEIPT", true)
 	got := w.Get(filePath(receipt), a)
 	wantStatus(t, got, http.StatusOK)
-	modified := got.Header.Get("Last-Modified")
-	if modified == "" {
-		t.Fatal("no Last-Modified")
+	modified, tag := got.Header.Get("Last-Modified"), got.Header.Get("ETag")
+	if modified == "" || tag == "" {
+		t.Fatal("no Last-Modified or no ETag")
 	}
 	for _, q := range []struct {
 		headers apitest.Headers
 		parent  int
 	}{
 		{apitest.Headers{"If-Modified-Since": modified}, http.StatusNotModified},
+		{apitest.Headers{"If-None-Match": tag}, http.StatusNotModified},
 		{apitest.Headers{"Range": "bytes=0-4"}, http.StatusPartialContent},
 	} {
 		wantError(t, w.Get(filePath(receipt), apitest.Outside(admin), q.headers), 404, "attachment_not_found")
