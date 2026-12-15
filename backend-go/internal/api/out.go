@@ -4,6 +4,7 @@ package api
 
 import (
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
+	"github.com/frankandreas/family-inventory/backend/internal/bin"
 	"github.com/frankandreas/family-inventory/backend/internal/db/q"
 	"github.com/frankandreas/family-inventory/backend/internal/store"
 	"github.com/frankandreas/family-inventory/backend/internal/visibility"
@@ -96,4 +97,20 @@ func attachmentOut(a q.Attachment) AttachmentOut {
 		UploadedBy:   a.UploadedBy,
 		CreatedAt:    Time(a.CreatedAt),
 	}
+}
+
+func binOut(things []*store.Thing, attachments []bin.Binned) BinOut {
+	var out BinOut
+	for _, t := range things {
+		out.Things = append(out.Things, BinThing{
+			ThingSummary: thingSummary(t), DeletedAt: Time(t.DeletedAt.V), PurgeOn: Time(bin.PurgeOn(t.DeletedAt.V)),
+		})
+	}
+	for _, a := range attachments {
+		out.Attachments = append(out.Attachments, BinAttachment{
+			AttachmentOut: attachmentOut(a.Attachment), ThingID: a.ThingID, ThingName: a.ThingName,
+			DeletedAt: Time(a.DeletedAt.V), PurgeOn: Time(bin.PurgeOn(a.DeletedAt.V)),
+		})
+	}
+	return out
 }

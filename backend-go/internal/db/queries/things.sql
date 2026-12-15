@@ -44,3 +44,10 @@ INSERT INTO thing_fields (thing_id, position, label, value) VALUES (?, ?, ?, ?);
 
 -- name: ClearCover :exec
 UPDATE things SET cover_id = NULL, updated_at = ? WHERE id = ?;
+
+-- name: RestoreThing :exec
+UPDATE things SET deleted_at = NULL, updated_at = ? WHERE id = ?;
+
+-- The fields go with their things, by cascade. So would the attachments: PurgeAttachments comes first and says which.
+-- name: PurgeThings :execrows
+DELETE FROM things WHERE deleted_at < sqlc.arg(cutoff);

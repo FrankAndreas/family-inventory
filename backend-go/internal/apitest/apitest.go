@@ -25,6 +25,7 @@ import (
 	"github.com/frankandreas/family-inventory/backend/internal/api"
 	"github.com/frankandreas/family-inventory/backend/internal/apierr"
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
+	"github.com/frankandreas/family-inventory/backend/internal/bin"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 	"github.com/frankandreas/family-inventory/backend/internal/people"
 )
@@ -91,6 +92,7 @@ type World struct {
 	Hub     *fakehub.Hub
 	Auth    *auth.Auth
 	People  *people.People
+	Purger  *bin.Purger
 	Handler http.Handler
 
 	mu  sync.Mutex
@@ -135,13 +137,14 @@ func New(t *testing.T) *World {
 	a := auth.New(conn, client, quiet)
 	a.People.InBackground = false
 	w := &World{t: t, DB: conn, Client: client, Auth: a, People: a.People, DataDir: dir}
+	w.Purger = &bin.Purger{DB: conn, Log: quiet}
 	a.People.Now = w.Now
 	w.Hub = fakehub.New(client, a.People.Forget)
 	w.Hub.Add(Admin, "PARENT")
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/_test/", testRoutes(a))
-	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Now: w.Now}))
+	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Purger: w.Purger, Now: w.Now}))
 	w.Handler = mux
 
 	t.Cleanup(func() {

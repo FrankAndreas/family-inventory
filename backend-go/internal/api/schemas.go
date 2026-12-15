@@ -422,7 +422,7 @@ type BudgetThingsOut struct {
 // documented lists the types whose routes are not here yet (with those inside them), so the whole API's types can be held
 // against the frontend's. A type leaves the list with its route.
 var documented = []reflect.Type{
-	reflect.TypeFor[BinOut](), reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](),
+	reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](),
 	reflect.TypeFor[BudgetThingsIn](), reflect.TypeFor[BudgetThingsOut](),
 }
 

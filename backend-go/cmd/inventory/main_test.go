@@ -2,12 +2,17 @@ package main
 
 import (
 	"bytes"
+	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/frankandreas/family-inventory/backend/internal/apitest"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
+	"github.com/frankandreas/family-inventory/backend/internal/files"
 )
 
 func TestServeListensOn8000OrTheGivenPort(t *testing.T) {
@@ -63,5 +68,77 @@ func TestTimeZoneIsBuiltIn(t *testing.T) {
 	t.Setenv("ZONEINFO", t.TempDir())
 	if _, err := time.LoadLocation("Europe/Zurich"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// oldInTheBin is a thing with a photo, in the bin for 40 days, and the headers of the parent who put it there.
+func oldInTheBin(t *testing.T, w *apitest.World) (parent apitest.Headers, thing, photo map[string]any) {
+	t.Helper()
+	parent = w.Login(apitest.Admin)
+	thing = w.CreateThing(parent, map[string]any{"name": "Alt"})
+	photo = w.Upload(parent, thing, "PHOTO", false)
+	if r := w.Do(http.MethodDelete, "/api/things/"+thing["id"].(string), nil, parent, apitest.CSRF); r.Status != http.StatusNoContent {
+		t.Fatalf("deleting: %d %s", r.Status, r.Body)
+	}
+	if _, err := w.DB.Exec("UPDATE things SET deleted_at = ?", db.Time{Time: time.Now().AddDate(0, 0, -40)}); err != nil {
+		t.Fatal(err)
+	}
+	return parent, thing, photo
+}
+
+// rows is how many things and attachments there are, also in the bin.
+func rows(t *testing.T, w *apitest.World) (n int) {
+	t.Helper()
+	if err := w.DB.QueryRow("SELECT (SELECT count(*) FROM things) + (SELECT count(*) FROM attachments)").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestPurgeRunsAtStart(t *testing.T) {
+	w := apitest.New(t)
+	oldInTheBin(t, w)
+	if _, err := start(w.DB); err != nil {
+		t.Fatal(err)
+	}
+	if n := rows(t, w); n != 0 {
+		t.Errorf("%d rows left", n)
+	}
+}
+
+func TestAFailingPurgeNeverBreaksHomeOrStart(t *testing.T) {
+	w := apitest.New(t)
+	parent, _, photo := oldInTheBin(t, w)
+	if _, err := w.DB.Exec("CREATE TRIGGER stays BEFORE DELETE ON things BEGIN SELECT RAISE(ABORT, 'boom'); END"); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(before)
+	w.Purger.Log = nil // the default, as in serve
+
+	if r := w.Get("/api/home", parent); r.Status != http.StatusOK {
+		t.Errorf("home: %d %s", r.Status, r.Body)
+	}
+	if n := strings.Count(logged.String(), "boom"); n != 1 {
+		t.Errorf("home met the failing purge %d times, want once: %s", n, &logged)
+	}
+	if _, err := start(w.DB); err != nil {
+		t.Errorf("start: %v", err)
+	}
+	if n := strings.Count(logged.String(), "boom"); n != 2 {
+		t.Errorf("start didn't meet the failing purge: %s", &logged)
+	}
+	// All or nothing: the rows are still there, and so is the file
+	if n := rows(t, w); n != 2 {
+		t.Errorf("%d rows, want the thing and its photo", n)
+	}
+	path, err := files.Path(photo["id"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Error(err)
 	}
 }
