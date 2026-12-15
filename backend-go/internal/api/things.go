@@ -124,7 +124,7 @@ func (s *server) registerThings() {
 				return "", err
 			}
 			return thing.ID, things.Dispose(ctx, tx, viewer, thing, in.Body.DisposedOn,
-				in.Body.RemoveManualsAndPhotos.Value, s.now())
+				in.Body.RemoveManualsAndPhotos.Value, s.now)
 		})
 	})
 

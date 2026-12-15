@@ -166,8 +166,10 @@ func Delete(ctx context.Context, tx q.DBTX, v auth.Viewer, t *store.Thing, now d
 
 // Dispose: gone from the household on a day; with removeFiles its photos and manuals go to the bin (receipts stay: they
 // are the proof of purchase). Undone by a change of DisposedOn to null, which doesn't bring the files back.
+// Each file gets a moment of its own, so the bin, the last deleted first, lists them in a fixed order.
 func Dispose(
-	ctx context.Context, tx q.DBTX, v auth.Viewer, t *store.Thing, on db.Date, removeFiles bool, now db.Time,
+	ctx context.Context, tx q.DBTX, v auth.Viewer, t *store.Thing, on db.Date, removeFiles bool,
+	now func() db.Time,
 ) error {
 	if !visibility.CanChange(v, t) {
 		return forbidden("parents_only")
@@ -176,12 +178,12 @@ func Dispose(
 		if !removeFiles || a.DeletedAt.Valid || a.Kind != "PHOTO" && a.Kind != "MANUAL" {
 			continue
 		}
-		if err := attachments.ToBin(ctx, tx, a, t, now); err != nil {
+		if err := attachments.ToBin(ctx, tx, a, t, now()); err != nil {
 			return err
 		}
 	}
 	return q.New(tx).DisposeThing(ctx, q.DisposeThingParams{
-		DisposedOn: db.NullDate{V: on, Valid: true}, UpdatedAt: now, ID: t.ID,
+		DisposedOn: db.NullDate{V: on, Valid: true}, UpdatedAt: now(), ID: t.ID,
 	})
 }
 

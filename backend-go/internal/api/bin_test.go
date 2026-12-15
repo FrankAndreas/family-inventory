@@ -193,6 +193,18 @@ func TestDisposeWithTheFlagBinsPhotosAndManualsButKeepsReceipts(t *testing.T) {
 	wantFields(t, getThing(t, w, a, thing), fields{"cover_id": nil})
 }
 
+// The files go one after the other, as the bin shows them: the last one first.
+func TestFilesOfADisposedThingAreBinnedInTurn(t *testing.T) {
+	w := apitest.New(t)
+	a := w.Login(admin)
+	thing := w.CreateThing(a, fields{"name": "Toaster"})
+	photo := w.Upload(a, thing, "PHOTO", false)
+	manual := w.Upload(a, thing, "MANUAL", true)
+	second := w.Upload(a, thing, "PHOTO", false)
+	wantStatus(t, dispose(w, a, thing, fields{"disposed_on": "2026-10-01", "remove_manuals_and_photos": true}), 200)
+	wantListed(t, binOf(t, w, a).Attachments, second, manual, photo)
+}
+
 func TestDisposeWithoutTheFlagKeepsTheFilesAndPatchUndoesIt(t *testing.T) {
 	w := apitest.New(t)
 	a := w.Login(admin)
