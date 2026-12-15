@@ -23,5 +23,6 @@ exec docker run --rm -i "${tty[@]}" \
     -e HOME=/go-cache/home \
     -e GOMODCACHE=/go-cache/mod \
     -e GOCACHE=/go-cache/build \
+    -e GOPATH=/go-cache/gopath \
     -e GOFLAGS=-buildvcs=false \
     "$image" "$@"

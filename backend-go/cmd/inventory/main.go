@@ -7,12 +7,15 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the family's time zone, also where the system has none
+
+	"github.com/frankandreas/family-hub/go/hub"
 
 	"github.com/frankandreas/family-inventory/backend/internal/api"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
@@ -55,9 +58,11 @@ func serve(args []string) error {
 	if err := db.Setup(conn); err != nil {
 		return err
 	}
+	client := &hub.Client{DefaultAppKey: "inventory"}
+	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.New(api.Deps{DB: conn}),
+		Handler:           api.New(api.Deps{DB: conn, Hub: client}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
