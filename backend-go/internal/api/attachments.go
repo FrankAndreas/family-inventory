@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -247,6 +248,8 @@ func sendFile(path, contentType string, headers http.Header) (*huma.StreamRespon
 		// Private: a shared cache (a proxy) must never keep a receipt. nosniff: served as the type stored, never guessed
 		w.Header().Set("Cache-Control", "private")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// With it a browser can go on with a download that was cut off (If-Range)
+		w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
 		http.ServeContent(w, r, "", info.ModTime(), file)
 	}}, nil
 }
