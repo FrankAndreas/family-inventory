@@ -120,12 +120,17 @@ type Purger struct {
 	Log *slog.Logger // nil: the default
 	// RemoveFile removes an attachment's files (nil: files.Remove); tests put another in its place.
 	RemoveFile func(id string) error
-	// InBackground: the start page's purge runs beside the request. Tests leave it off, so each sees its effect at once.
+	// InBackground: IfDue purges beside its caller. Tests switch it off, so each sees the purge's effect at once; their
+	// own tests of the background switch it on.
 	InBackground bool
 
-	mu   sync.Mutex
-	last time.Time // when the last purge began; zero: not yet
+	mu      sync.Mutex
+	last    time.Time     // when the last purge began; zero: not yet
+	running chan struct{} // closed when the running purge ends; nil: none
 }
+
+// NewPurger is the purger of the app's database, purging in the background.
+func NewPurger(conn *sql.DB) *Purger { return &Purger{DB: conn, InBackground: true} }
 
 func (p *Purger) log() *slog.Logger {
 	if p.Log != nil {
@@ -134,30 +139,63 @@ func (p *Purger) log() *slog.Logger {
 	return slog.Default()
 }
 
-// due says whether a purge is to run now, and counts it as run.
-func (p *Purger) due(now time.Time) bool {
+// claim says whether a purge is to begin now, and counts it as begun: none is running, and the last began an hour ago.
+func (p *Purger) claim(now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.last.IsZero() && now.Sub(p.last) < purgeEvery {
+	if p.running != nil || !p.last.IsZero() && now.Sub(p.last) < purgeEvery {
 		return false
 	}
-	p.last = now
+	p.last, p.running = now, make(chan struct{})
 	return true
 }
 
-// IfDue purges, unless that was tried within the last hour. Housekeeping never takes down the start or the start page: a
-// failure is logged, and the next hour tries again.
+// IfDue purges, unless that was tried within the last hour. Housekeeping never takes down the start or the start page: in
+// the background they don't wait for it, the end of ctx doesn't end it, and a failure is logged and tried again in an hour.
+// The purge is claimed before the goroutine starts, so a Wait right after sees it.
 func (p *Purger) IfDue(ctx context.Context, now db.Time) {
-	if !p.due(now.Time) {
+	if !p.claim(now.Time) {
 		return
 	}
+	ctx = context.WithoutCancel(ctx)
+	if p.InBackground {
+		go p.quietly(ctx, now)
+	} else {
+		p.quietly(ctx, now)
+	}
+}
+
+func (p *Purger) quietly(ctx context.Context, now db.Time) {
+	defer func() {
+		p.mu.Lock()
+		close(p.running)
+		p.running = nil
+		p.mu.Unlock()
+	}()
+	// A panic beside the caller would end the whole server: log it (its type and where, never its value) and go on
 	defer func() {
 		if r := recover(); r != nil {
-			p.log().Error("Purge of the bin failed", "panic", r, "stack", string(debug.Stack()))
+			p.log().Error("Purge of the bin panicked", "panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
 		}
 	}()
 	if _, err := p.Run(ctx, now); err != nil {
 		p.log().Error("Purge of the bin failed", "error", err)
+	}
+}
+
+// Wait waits until a running purge of IfDue has finished, not longer than ctx, and says whether none is running any more.
+func (p *Purger) Wait(ctx context.Context) bool {
+	p.mu.Lock()
+	running := p.running
+	p.mu.Unlock()
+	if running == nil {
+		return true
+	}
+	select {
+	case <-running:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 

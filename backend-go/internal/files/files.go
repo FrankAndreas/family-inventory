@@ -100,7 +100,7 @@ func (p Prepared) Write(id string) error {
 // file is empty or missing.
 func write(path string, data []byte) error {
 	folder := filepath.Dir(path)
-	if err := os.MkdirAll(folder, 0o755); err != nil {
+	if err := makeFolder(folder); err != nil {
 		return fmt.Errorf("files: %w", err)
 	}
 	partial := path + "." + ids.New() + ".part"
@@ -115,6 +115,23 @@ func write(path string, data []byte) error {
 		return errors.Join(fmt.Errorf("files: %w", err), remove(path))
 	}
 	return nil
+}
+
+// makeFolder is os.MkdirAll, but the name of a folder it makes is on the disk when it returns.
+func makeFolder(path string) error {
+	err := os.Mkdir(path, 0o755)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err = makeFolder(filepath.Dir(path)); err == nil {
+			err = os.Mkdir(path, 0o755)
+		}
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return syncFolder(filepath.Dir(path))
 }
 
 func writeSynced(path string, data []byte) error {

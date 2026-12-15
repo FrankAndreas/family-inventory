@@ -494,11 +494,20 @@ func TestHomeWaitsNeitherForThePurgeNorForItsFiles(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Error("the start page waits for the purge")
 	}
-	<-removing
+	select {
+	case <-removing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the purge never came to the files")
+	}
 	wantListedMeanwhile(t, w, a, "Velo") // the database is free while files are removed
 	close(release)
-	if err := <-removed; err != nil {
-		t.Error(err)
+	select {
+	case err := <-removed:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the purge never removed the file")
 	}
 	wantRow(t, w, "things", thing, false)
 	wantOnDisk(t, photo, false)
@@ -538,7 +547,8 @@ func TestAPanickingPurgeIsOnlyLogged(t *testing.T) {
 	var logged bytes.Buffer
 	w.Purger.Log = slog.New(slog.NewTextHandler(&logged, nil))
 	w.Purger.IfDue(context.Background(), db.Time{Time: fixedNow.Add(31 * day)})
-	if !strings.Contains(logged.String(), "oops") {
-		t.Errorf("logged %q", logged.String())
+	// Its type and where, never its value
+	if got := logged.String(); !strings.Contains(got, "*errors.errorString") || strings.Contains(got, "oops") {
+		t.Errorf("logged %q", got)
 	}
 }
