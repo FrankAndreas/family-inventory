@@ -51,3 +51,11 @@ UPDATE things SET deleted_at = NULL, updated_at = ? WHERE id = ?;
 -- The fields go with their things, by cascade. So would the attachments: PurgeAttachments comes first and says which.
 -- name: PurgeThings :execrows
 DELETE FROM things WHERE deleted_at < sqlc.arg(cutoff);
+
+-- What was bought with the booking or the investment of the budget (one purchase can be both), outside the bin, whoever may
+-- see it. An empty id: none.
+-- name: ThingsOfPurchase :many
+SELECT * FROM things
+WHERE deleted_at IS NULL
+  AND ((budget_transaction_id = CAST(sqlc.arg(transaction_id) AS TEXT) AND budget_transaction_id <> '')
+    OR (budget_asset_id = CAST(sqlc.arg(asset_id) AS TEXT) AND budget_asset_id <> ''));

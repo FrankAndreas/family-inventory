@@ -10,8 +10,11 @@
 # generated with --alphabetize, the frontend's from frontend/openapi.json: the snapshot its apiSchema.ts is generated
 # from (the frontend's `check-types` fails when they differ), so that is the same file without the field order.
 #
-# By default only the types (`components`) are compared: the routes' own entries (`paths`, `operations`) follow with
-# the routes. --full compares the whole file.
+# By default only the types (`components`) are compared. --full compares the whole file: also every route's path, method,
+# parameters, request body and success answers. Two things of the routes are taken out on both sides first, since nothing
+# in the frontend uses them:
+#   - the tail FastAPI adds to an operation's id (path and method: create_thing_api_things_post -> create_thing)
+#   - the declared error answers (4xx, 5xx, default): FastAPI declares a 422, Huma a default
 #   scripts/compare-api-types.sh [--full]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,9 +32,29 @@ esac
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-scripts/go-dev.sh go run ./cmd/inventory openapi > "$tmp/openapi.json"
-(cd frontend && npx --no-install openapi-typescript "$tmp/openapi.json" --alphabetize -o "$tmp/go.ts" >/dev/null \
-    && npx --no-install openapi-typescript openapi.json --alphabetize -o "$tmp/frontend.ts" >/dev/null)
+scripts/go-dev.sh go run ./cmd/inventory openapi > "$tmp/go.json"
+cp frontend/openapi.json "$tmp/frontend.json"
+if $full; then
+    node - "$tmp/go.json" "$tmp/frontend.json" <<'EOF'
+const fs = require('node:fs');
+for (const file of process.argv.slice(2)) {
+    const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const [path, operations] of Object.entries(doc.paths)) {
+        for (const [method, operation] of Object.entries(operations)) {
+            const tail = `${path.replace(/\W/g, '_')}_${method}`;
+            if (operation.operationId.endsWith(tail)) operation.operationId = operation.operationId.slice(0, -tail.length);
+            for (const status of Object.keys(operation.responses)) {
+                if (/^([45]\d\d|default)$/.test(status)) delete operation.responses[status];
+            }
+        }
+    }
+    fs.writeFileSync(file, JSON.stringify(doc));
+}
+EOF
+fi
+(cd frontend && for side in go frontend; do
+    npx --no-install openapi-typescript "$tmp/$side.json" --alphabetize -o "$tmp/$side.ts" >/dev/null
+done)
 
 # Without comments, and (unless --full) only the components section
 strip() {

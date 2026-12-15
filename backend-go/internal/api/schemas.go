@@ -18,7 +18,6 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -417,24 +416,4 @@ func (BudgetThingsIn) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Sch
 
 type BudgetThingsOut struct {
 	Things []ThingOut `json:"things"`
-}
-
-// documented lists the types whose routes are not here yet (with those inside them), so the whole API's types can be held
-// against the frontend's. A type leaves the list with its route.
-var documented = []reflect.Type{
-	reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](),
-	reflect.TypeFor[BudgetThingsIn](), reflect.TypeFor[BudgetThingsOut](),
-}
-
-// registerSchemas brings the documented types into the document. Huma leaves out a schema that nothing in the document
-// refers to, so an extension refers to them.
-func registerSchemas(doc *huma.OpenAPI) {
-	refs := make([]*huma.Schema, len(documented))
-	for i, t := range documented {
-		refs[i] = doc.Components.Schemas.Schema(t, true, "")
-	}
-	if doc.Extensions == nil {
-		doc.Extensions = map[string]any{}
-	}
-	doc.Extensions["x-types-without-route"] = refs
 }

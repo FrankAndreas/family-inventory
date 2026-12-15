@@ -14,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
+	"github.com/frankandreas/family-inventory/backend/internal/budgetimport"
 	"github.com/frankandreas/family-inventory/backend/internal/config"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 	"github.com/frankandreas/family-inventory/backend/internal/opt"
@@ -28,13 +29,17 @@ const recentThings = 6
 type thingOutput struct{ Body ThingOut }
 
 // listThingsInput is the list's filters. One sent empty ("?owner=") deliberately counts as not sent: Python answers it
-// with an empty list or a 422, but the page never sends it, and nothing hidden shows.
+// with an empty list or a 422, but the page never sends it, and nothing hidden shows. nullable is only for the document:
+// FastAPI's says it of a parameter that may be left out.
 type listThingsInput struct {
 	Q string `query:"q" default:""`
 	// A person's id, or "household"
-	Owner    string `query:"owner"`
-	Warranty string `query:"warranty" enum:"running"`
-	Disposed string `query:"disposed" enum:"false,true,all" default:"false"`
+	Owner    string `query:"owner" nullable:"true"`
+	Warranty string `query:"warranty" enum:"running" nullable:"true"`
+	// What was bought with this booking or this investment of the budget, only at home
+	BudgetTransaction string `query:"budget_transaction" nullable:"true"`
+	BudgetAsset       string `query:"budget_asset" nullable:"true"`
+	Disposed          string `query:"disposed" enum:"false,true,all" default:"false"`
 }
 
 func (s *server) registerThings() {
@@ -126,6 +131,10 @@ func (s *server) registerThings() {
 	loggedIn(s, huma.Operation{
 		OperationID: "list_things", Method: http.MethodGet, Path: "/api/things", Tags: tags, Summary: "List Things",
 	}, func(ctx context.Context, in *listThingsInput) (*struct{ Body []ThingSummary }, error) {
+		byPurchase := in.BudgetTransaction != "" || in.BudgetAsset != ""
+		if byPurchase && auth.ViewerFrom(ctx).Outside {
+			return nil, notFromOutside()
+		}
 		today, err := s.today()
 		if err != nil {
 			return nil, err
@@ -139,6 +148,7 @@ func (s *server) registerThings() {
 			return in.Disposed != "all" && t.DisposedOn.Valid != (in.Disposed == "true") ||
 				in.Owner != "" && ownerFilter(t) != in.Owner ||
 				in.Warranty != "" && !search.WarrantyRunning(t, today) ||
+				byPurchase && !budgetimport.IsLinked(t, in.BudgetTransaction, in.BudgetAsset) ||
 				!search.Matches(t, in.Q)
 		})
 		slices.SortStableFunc(found, func(a, b *store.Thing) int {

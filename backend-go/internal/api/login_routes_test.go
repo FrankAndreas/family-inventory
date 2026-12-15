@@ -43,8 +43,8 @@ func TestEveryApiRouteIsBehindTheLogin(t *testing.T) {
 			}
 		}
 	}
-	// The routes there are so far: 2 of the users, 7 of the things (a walk that finds none would pass for nothing)
-	if checked < 9 {
+	// All 24 routes but /health and /api/config (a walk that finds none would pass for nothing)
+	if checked < 22 {
 		t.Fatalf("only %d operations found in the document", checked)
 	}
 }

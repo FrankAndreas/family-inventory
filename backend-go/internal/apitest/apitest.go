@@ -1,5 +1,5 @@
-// Package apitest is the shared setup of the API tests: a fresh database and a fake family hub with the parent Admin per
-// test, requests straight into the handler.
+// Package apitest is the shared setup of the API tests: a fresh database, a fake family hub with the parent Admin and a
+// fake family budget per test, requests straight into the handler.
 package apitest
 
 import (
@@ -26,6 +26,8 @@ import (
 	"github.com/frankandreas/family-inventory/backend/internal/apierr"
 	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/bin"
+	"github.com/frankandreas/family-inventory/backend/internal/budget"
+	"github.com/frankandreas/family-inventory/backend/internal/budget/fakebudget"
 	"github.com/frankandreas/family-inventory/backend/internal/db"
 	"github.com/frankandreas/family-inventory/backend/internal/people"
 )
@@ -82,7 +84,8 @@ func Outside(name string, extra ...Headers) Headers {
 	return OutsideIP.With(append([]Headers{{auth.CloudflareHeader: fakehub.CloudflareToken(name)}}, extra...)...)
 }
 
-// World is one test's app: its database, hub client, fake hub, login and people, and the handler.
+// World is one test's app: its database, hub client, fake hub, budget client, fake budget, login and people, and the
+// handler.
 type World struct {
 	t  *testing.T
 	DB *sql.DB
@@ -90,10 +93,13 @@ type World struct {
 	DataDir string
 	Client  *hub.Client
 	Hub     *fakehub.Hub
-	Auth    *auth.Auth
-	People  *people.People
-	Purger  *bin.Purger
-	Handler http.Handler
+	// BudgetClient asks Budget, until a test changes its Transport.
+	BudgetClient *budget.Client
+	Budget       *fakebudget.Budget
+	Auth         *auth.Auth
+	People       *people.People
+	Purger       *bin.Purger
+	Handler      http.Handler
 
 	mu  sync.Mutex
 	now time.Time
@@ -118,8 +124,8 @@ func (w *World) Now() time.Time {
 }
 
 // New is conftest's setup: an empty database, a data folder of its own, and a fake hub with the parent Admin, who is
-// logged in: their row exists (id 1), and the next request asks the hub again. The routine people refresh runs inline
-// (People.InBackground false), so a test sees its effect at once.
+// logged in: their row exists (id 1), and the next request asks the hub again. The fake budget is empty and switched on.
+// The routine people refresh runs inline (People.InBackground false), so a test sees its effect at once.
 func New(t *testing.T) *World {
 	t.Helper()
 	dir := t.TempDir()
@@ -137,6 +143,10 @@ func New(t *testing.T) *World {
 	a := auth.New(conn, client, quiet)
 	a.People.InBackground = false
 	w := &World{t: t, DB: conn, Client: client, Auth: a, People: a.People, DataDir: dir}
+	w.Budget = fakebudget.New()
+	w.BudgetClient = &budget.Client{Transport: w.Budget.Transport}
+	t.Setenv("BUDGET_URL", w.Budget.Base)
+	t.Setenv("BUDGET_PUBLIC_URL", "http://budget.local.test")
 	w.Purger = &bin.Purger{DB: conn, Log: quiet}
 	a.People.Now = w.Now
 	w.Hub = fakehub.New(client, a.People.Forget)
@@ -144,7 +154,9 @@ func New(t *testing.T) *World {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/_test/", testRoutes(a))
-	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Purger: w.Purger, Now: w.Now}))
+	mux.Handle("/", api.New(api.Deps{
+		DB: conn, Hub: client, Auth: a, Budget: w.BudgetClient, Purger: w.Purger, Now: w.Now,
+	}))
 	w.Handler = mux
 
 	t.Cleanup(func() {

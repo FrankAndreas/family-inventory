@@ -255,6 +255,67 @@ func (q *Queries) ThingToBin(ctx context.Context, arg ThingToBinParams) error {
 	return err
 }
 
+const thingsOfPurchase = `-- name: ThingsOfPurchase :many
+SELECT id, name, manufacturer, model, shop, location, notes, owner_id, visibility, purchase_date, price_cents, price_entered_by, price_public, warranty_until, disposed_on, cover_id, created_by, created_at, updated_at, deleted_at, budget_transaction_id, budget_item_id, budget_asset_id FROM things
+WHERE deleted_at IS NULL
+  AND ((budget_transaction_id = CAST(?1 AS TEXT) AND budget_transaction_id <> '')
+    OR (budget_asset_id = CAST(?2 AS TEXT) AND budget_asset_id <> ''))
+`
+
+type ThingsOfPurchaseParams struct {
+	TransactionID string
+	AssetID       string
+}
+
+// What was bought with the booking or the investment of the budget (one purchase can be both), outside the bin, whoever may
+// see it. An empty id: none.
+func (q *Queries) ThingsOfPurchase(ctx context.Context, arg ThingsOfPurchaseParams) ([]Thing, error) {
+	rows, err := q.db.QueryContext(ctx, thingsOfPurchase, arg.TransactionID, arg.AssetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Thing
+	for rows.Next() {
+		var i Thing
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Manufacturer,
+			&i.Model,
+			&i.Shop,
+			&i.Location,
+			&i.Notes,
+			&i.OwnerID,
+			&i.Visibility,
+			&i.PurchaseDate,
+			&i.PriceCents,
+			&i.PriceEnteredBy,
+			&i.PricePublic,
+			&i.WarrantyUntil,
+			&i.DisposedOn,
+			&i.CoverID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.BudgetTransactionID,
+			&i.BudgetItemID,
+			&i.BudgetAssetID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateThing = `-- name: UpdateThing :exec
 UPDATE things SET name = ?, manufacturer = ?, model = ?, shop = ?, location = ?, notes = ?, owner_id = ?, visibility = ?,
   purchase_date = ?, price_cents = ?, price_entered_by = ?, price_public = ?, warranty_until = ?, disposed_on = ?,
