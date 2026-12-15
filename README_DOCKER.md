@@ -164,3 +164,66 @@ sudo docker-compose up -d backend frontend
 ```
 
 Re-enable the task once a fixed version is published.
+
+## Trying the Go backend
+
+A drop-in replacement of the backend, written in Go, is published next to the Python one: same API, same database and
+files, same settings, a fraction of the memory (measured on a laptop: 9 MiB idle and 20 MiB after uploads, instead of 76
+and 120). Trying it means swapping two lines of `compose.yaml`; going back means swapping them back. Nothing is converted:
+both versions use the same database and the same files, so what was added under one is there under the other.
+
+1. **Make the new package public** (once; GitHub creates it private): on GitHub, **Packages →
+   family-inventory/backend-go → Package settings → Change visibility → Public**. Otherwise the NAS can't pull it (or
+   log in to the registry as under [Automatic updates](#automatic-updates)).
+2. **Copy the current `nas-update.sh` first, and run it once**, still with Python. The older script can't back up the
+   database through the Go backend. From your computer, `scripts/deploy-nas.sh` does both; by hand, copy
+   `scripts/nas-update.sh` into `/volume1/docker/inventory` and run
+   ```bash
+   sudo chmod +x /volume1/docker/inventory/nas-update.sh
+   sudo /volume1/docker/inventory/nas-update.sh     # must end with "Up to date" or "Update complete"
+   ```
+   This also makes sure that the current Python version has opened the database once and brought it to the version the
+   Go backend needs (`0002`). Go doesn't update an older database: it refuses to start, and changes nothing.
+3. **Swap the two lines** in `/volume1/docker/inventory/compose.yaml`, both in the `backend` service. The image:
+   ```yaml
+       image: ghcr.io/frankandreas/family-inventory/backend-go:latest
+   ```
+   and, under `healthcheck`, the test:
+   ```yaml
+         test: [ "CMD", "inventory", "healthcheck" ]
+   ```
+   If the list under `environment` doesn't have it yet, add the Go backend's soft memory cap as well (Python ignores
+   it, so it can stay when you go back):
+   ```yaml
+         - GOMEMLIMIT=64MiB
+   ```
+4. **Install it.** `--force`, because an edited `compose.yaml` alone is no new image to the script. It backs up the
+   database first, and changes nothing if that fails:
+   ```bash
+   sudo /volume1/docker/inventory/nas-update.sh --force     # should end with "Update complete, backend healthy"
+   sudo docker ps --filter name=inventory-backend           # the image is now .../backend-go:latest
+   ```
+
+From then on the nightly update keeps the Go backend up to date as it did the Python one.
+
+**Going back to Python:** put the two lines back as they were,
+
+```yaml
+    image: ghcr.io/frankandreas/family-inventory/backend:latest
+```
+```yaml
+      test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]
+```
+
+and run the same command, `sudo /volume1/docker/inventory/nas-update.sh --force`. Keep the database as it is: nothing has
+to be restored. This works as well if the Go backend doesn't start: the script then ends with "FAILED: backend not
+healthy" after five minutes, and `sudo docker logs inventory-backend` says why.
+
+What you may notice with Go:
+
+- Transparent parts of a picture become white; Python makes them black.
+- A photo with damaged camera data is stored; Python fails on it.
+- A change in the family hub (a name, a language) may show one page load later: nobody waits for the hub's routine check.
+
+"Rolling back an update" above works the same while Go is in use, with `backend-go` instead of `backend` in the image
+names of step 1 (the container is still called `inventory-backend`).

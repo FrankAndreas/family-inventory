@@ -89,9 +89,8 @@ if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
 fi
 compose() { "${COMPOSE[@]}" "$@"; }
 
-# Container of a service, running or stopped (running_container_of: running only)
+# Container of a service, running or stopped
 container_of() { compose ps -a -q "$1" 2>/dev/null | head -n1; }
-running_container_of() { compose ps -q "$1" 2>/dev/null | head -n1; }
 
 # Wait up to $HEALTH_TIMEOUT seconds for the backend's Docker healthcheck;
 # leaves the last status in $status
@@ -140,11 +139,16 @@ log "Updating:${changed:- (forced)}"
 # Back up the database first: a new version may change it when it starts.
 # Writes the backup to stdout, using SQLite's online-backup API (a consistent
 # copy even while the backend is writing), through the running backend or a
-# one-off backend container if it is stopped
+# one-off backend container if it is stopped or keeps restarting (a container
+# between two starts takes no commands). The Go backend (README_DOCKER.md,
+# "Trying the Go backend") has no Python: its own "inventory backup -" does the
+# same. The container's sh looks which of the two it has (both have sh).
 backup_sqlite() {
-    local runner=(exec -T backend)
-    [ -z "$(running_container_of backend)" ] && runner=(run --rm --no-deps -T backend)
-    compose "${runner[@]}" python -c '
+    local runner=(exec -T backend sh)
+    [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ] \
+        || runner=(run --rm --no-deps -T --entrypoint sh backend)
+    # shellcheck disable=SC2016  # $0 (the Python code) is expanded by the container's sh
+    compose "${runner[@]}" -c 'if command -v inventory >/dev/null 2>&1; then exec inventory backup -; else exec python -c "$0"; fi' '
 import os, sqlite3, sys, tempfile
 path = os.environ["DATABASE_URL"].split("sqlite:///", 1)[1]
 tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
@@ -160,21 +164,29 @@ os.unlink(tmp.name)
 '
 }
 
-backend_cid=$(container_of backend)
-database_url=""
-[ -n "$backend_cid" ] && database_url=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$backend_cid" \
-    | sed -n 's/^DATABASE_URL=//p' | head -n1)
-stamp=$(date '+%Y%m%d-%H%M%S')
-case "$database_url" in
-    sqlite:///*)
-        backup="$BACKUP_DIR/inventory-$stamp.sqlite.gz"
-        backup_sqlite | gzip > "$backup" && [ "$(gzip -dc "$backup" | head -c 15)" = "SQLite format 3" ] ;;
-    *) backup="" ;;
-esac
-backup_ok=$?
-if [ -z "$backup" ]; then
+# True if the file is a whole backup of a database with content: the Go backend
+# makes a valid copy of an empty file, too. Both backends' databases have the
+# table alembic_version. (grep -c reads to the end, so gzip checks the whole file)
+backup_is_good() {
+    [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
+        && gzip -dc "$1" | grep -ac alembic_version >/dev/null
+}
+
+backend_cid=$(container_of backend) || fail "cannot look up the backend container, not updating"
+if [ -z "$backend_cid" ]; then
     log "No database to back up yet (no backend container yet)"
-elif [ "$backup_ok" -eq 0 ]; then
+else
+    database_url=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$backend_cid" \
+        | sed -n 's/^DATABASE_URL=//p' | head -n1)
+    case "$database_url" in
+        sqlite:///*) ;;
+        *) fail "the backend's DATABASE_URL is not a sqlite:/// URL, so its database can't be backed up; not updating" ;;
+    esac
+    backup="$BACKUP_DIR/inventory-$(date '+%Y%m%d-%H%M%S').sqlite.gz"
+    if ! backup_sqlite | gzip > "$backup" || ! backup_is_good "$backup"; then
+        rm -f "$backup"
+        fail "database backup failed, not updating"
+    fi
     log "Database backup: $backup"
     # Delete a backup only if it is beyond the newest $BACKUP_KEEP and older than $BACKUP_MIN_DAYS days
     ls -1t "$BACKUP_DIR"/inventory-*.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | while read -r old; do
@@ -182,9 +194,6 @@ elif [ "$backup_ok" -eq 0 ]; then
             rm -f "$old" && log "Removed old backup $(basename "$old")"
         fi
     done
-else
-    rm -f "$backup"
-    fail "database backup failed, not updating"
 fi
 
 # Keep the running images as :previous, so pruning can't remove them and a
@@ -199,9 +208,10 @@ done
 
 compose up -d $APP_SERVICES >>"$LOG_FILE" 2>&1 || fail "docker compose up failed"
 # nginx resolves the backend's address once at startup; a recreated backend may have a new one
-case "$changed" in
-    *backend*) compose restart frontend >>"$LOG_FILE" 2>&1 || fail "restarting frontend failed" ;;
-esac
+# (also without a new image: --force after an edit of the compose file)
+if [ "$(container_of backend)" != "$backend_cid" ]; then
+    compose restart frontend >>"$LOG_FILE" 2>&1 || fail "restarting frontend failed"
+fi
 
 if ! wait_healthy; then
     compose logs --tail 50 backend >>"$LOG_FILE" 2>&1
