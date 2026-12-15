@@ -47,12 +47,11 @@ type People struct {
 	// IntervalNow is the clock of the refresh interval (nil: time.Now, which reads the monotonic clock).
 	IntervalNow func() time.Time
 
-	// mu guards the fields below. Python's Condition is a mutex here plus done, closed when the running refresh
-	// finishes: a waiter can stop waiting after a timeout (WaitForRunning).
+	// mu guards the fields below. Python's Condition is a mutex here plus the running refresh's done channel: a waiter
+	// can stop waiting after a timeout, and see how the refresh ended.
 	mu      sync.Mutex
 	last    time.Time // when the last refresh finished; zero: not yet
-	running bool
-	done    chan struct{}
+	running *refresh  // nil: none
 }
 
 // New is the people of the app's database, refreshed through client, with the routine refresh in the background.
@@ -85,15 +84,22 @@ func (p *People) Forget() {
 	p.mu.Unlock()
 }
 
-// claim marks a refresh as running, unless one is or (not forced) the last is younger than RefreshSeconds. The
-// caller holds p.mu.
-func (p *People) claim(force bool) bool {
-	if p.running || (!force && !p.last.IsZero() && p.intervalNow().Sub(p.last) < RefreshSeconds*time.Second) {
-		return false
+// refresh is one run of a refresh. err and applied are set before done is closed, and read only after.
+type refresh struct {
+	done chan struct{}
+	err  error
+	// applied: the hub listed people, and they are the ones kept here now. False without an err: it listed no one.
+	applied bool
+}
+
+// claim starts a refresh, unless one is running or (not forced) the last is younger than RefreshSeconds (nil: it
+// doesn't start). The caller holds p.mu and then calls run.
+func (p *People) claim(force bool) *refresh {
+	if p.running != nil || (!force && !p.last.IsZero() && p.intervalNow().Sub(p.last) < RefreshSeconds*time.Second) {
+		return nil
 	}
-	p.running = true
-	p.done = make(chan struct{})
-	return true
+	p.running = &refresh{done: make(chan struct{})}
+	return p.running
 }
 
 // Refresh takes the inventory's people from the hub, at most every RefreshSeconds unless forced. Asked with the login of
@@ -102,42 +108,73 @@ func (p *People) claim(force bool) bool {
 // whether it went to the hub (false: skipped).
 func (p *People) Refresh(ctx context.Context, login hub.Login, force bool) (bool, error) {
 	p.mu.Lock()
-	claimed := p.claim(force)
+	mine := p.claim(force)
 	p.mu.Unlock()
-	if !claimed {
+	if mine == nil {
 		return false, nil
 	}
-	// The request that forced it may hang up meanwhile: the refresh still ends (a half-aborted one helps no one), within
-	// the hub's time
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), hub.TimeoutSeconds*time.Second)
-	defer cancel()
-	return true, p.run(ctx, login)
+	p.run(ctx, mine, login)
+	return true, mine.err
 }
 
-// RefreshNow is a forced Refresh that isn't skipped: while another one is running, which may have asked the hub before
-// the change that matters here, it waits for that one and then asks the hub itself.
-func (p *People) RefreshNow(ctx context.Context, login hub.Login) error {
-	ran, err := p.Refresh(ctx, login, true)
-	if ran || err != nil {
-		return err
+// refreshNowWait is how long RefreshNow waits for others' refreshes: the one running and the one after it.
+const refreshNowWait = 2 * hub.TimeoutSeconds * time.Second
+
+// RefreshNow is a forced Refresh that isn't skipped, for what must be the hub's state as of now. Only a refresh that
+// began after the call counts, its own or another request's: one already running may have asked the hub before the
+// change that matters here, so RefreshNow waits for it to end. Returns whether the hub listed people, who are now the
+// ones kept here (false: it listed no one for this login, nothing changed), or why that refresh failed;
+// hub.ErrUnavailable when the others take too long.
+func (p *People) RefreshNow(ctx context.Context, login hub.Login) (bool, error) {
+	timer := time.NewTimer(refreshNowWait)
+	defer timer.Stop()
+	p.mu.Lock()
+	before := p.running
+	p.mu.Unlock()
+	for {
+		p.mu.Lock()
+		other := p.running
+		mine := p.claim(true)
+		p.mu.Unlock()
+		if mine != nil {
+			p.run(ctx, mine, login)
+			return mine.applied, mine.err
+		}
+		select {
+		case <-other.done:
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-timer.C:
+			return false, fmt.Errorf("%w: another refresh of the people takes too long", hub.ErrUnavailable)
+		}
+		// The hub listing no one for another login says nothing about this one
+		if other != before && (other.applied || other.err != nil) {
+			return other.applied, other.err
+		}
 	}
-	p.WaitForRunning(hub.TimeoutSeconds * time.Second)
-	if ran, err = p.Refresh(ctx, login, true); ran || err != nil {
-		return err
-	}
-	// Someone else was quicker: theirs began after this call, so it is as good
-	p.WaitForRunning(hub.TimeoutSeconds * time.Second)
-	return nil
 }
 
-// run is a claimed refresh.
-func (p *People) run(ctx context.Context, login hub.Login) error {
+// applyTimeout limits a refresh's work in the database. The hub's answer has its own limit (hub.TimeoutSeconds).
+const applyTimeout = 5 * time.Second
+
+// errAborted is the outcome of a refresh that panicked.
+var errAborted = errors.New("people: the refresh was aborted")
+
+// run is a claimed refresh, with its outcome in r. The request that started it may hang up meanwhile: the refresh
+// still ends (a half-aborted one helps no one).
+func (p *People) run(ctx context.Context, r *refresh, login hub.Login) {
+	r.err = errAborted
 	defer func() {
 		p.mu.Lock()
-		p.running = false
-		close(p.done)
+		p.running = nil
+		close(r.done)
 		p.mu.Unlock()
 	}()
+	r.applied, r.err = p.fetchAndApply(context.WithoutCancel(ctx), login)
+}
+
+// fetchAndApply returns whether the hub listed people and they were applied.
+func (p *People) fetchAndApply(ctx context.Context, login hub.Login) (bool, error) {
 	people, err := p.Hub.FetchPeople(login)
 	if err != nil {
 		if errors.Is(err, hub.ErrUnavailable) {
@@ -145,11 +182,13 @@ func (p *People) run(ctx context.Context, login hub.Login) error {
 			p.last = p.intervalNow().Add(-(RefreshSeconds - BackoffSeconds) * time.Second)
 			p.mu.Unlock()
 		}
-		return err
+		return false, err
 	}
 	if len(people) == 0 {
-		return nil
+		return false, nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, applyTimeout)
+	defer cancel()
 	err = p.apply(ctx, people)
 	var sqliteErr sqlite3.Error
 	if errors.As(err, &sqliteErr) && sqliteErr.Code == sqlite3.ErrConstraint {
@@ -157,35 +196,35 @@ func (p *People) run(ctx context.Context, login hub.Login) error {
 		err = p.apply(ctx, people)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	p.mu.Lock()
 	p.last = p.intervalNow()
 	p.mu.Unlock()
-	return nil
+	return true, nil
 }
 
 // RefreshSoon is the routine refresh, when one is due: beside the request instead of in it. On a NAS short of memory
 // a call to the hub can take a second or two, and the request needn't wait: it goes on with the people kept here, as
 // it does while the hub is down. A hub that doesn't answer is asked again after BackoffSeconds. What can't wait
-// (someone the app doesn't know yet, a role changed) stays a forced Refresh in the request.
+// (someone the app doesn't know yet, a role changed) stays in the request (RefreshNow).
 //
 // Unlike Python the refresh is claimed before the goroutine starts, so WaitForRunning right after sees it.
 func (p *People) RefreshSoon(login hub.Login) {
 	p.mu.Lock()
-	claimed := p.claim(false)
+	mine := p.claim(false)
 	p.mu.Unlock()
-	if !claimed {
+	if mine == nil {
 		return
 	}
 	if p.InBackground {
-		go p.quietly(login)
+		go p.quietly(mine, login)
 	} else {
-		p.quietly(login)
+		p.quietly(mine, login)
 	}
 }
 
-func (p *People) quietly(login hub.Login) {
+func (p *People) quietly(mine *refresh, login hub.Login) {
 	// A panic beside the request would end the whole server: log it (its type and where, never its value, which may
 	// carry the login) and go on serving. run has released the refresh by then.
 	defer func() {
@@ -193,8 +232,8 @@ func (p *People) quietly(login hub.Login) {
 			p.log().Error("The people refresh panicked", "panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
 		}
 	}()
-	err := p.run(context.Background(), login)
-	switch {
+	p.run(context.Background(), mine, login)
+	switch err := mine.err; {
 	case errors.Is(err, hub.ErrUnavailable):
 		p.log().Warn("The family hub's people can't be fetched; the people kept here stay", "error", err)
 	case err != nil:
@@ -202,20 +241,21 @@ func (p *People) quietly(login hub.Login) {
 	}
 }
 
-// WaitForRunning waits until a refresh another request is running has finished, at most d. Only for a person the
-// app doesn't know yet: their first requests often come together, and the one that didn't refresh would answer "no
-// access" a moment before the other one adds them. Everyone else goes on without waiting.
-func (p *People) WaitForRunning(d time.Duration) {
+// WaitForRunning waits until a running refresh has finished, at most d and not longer than ctx; how it ended is not
+// said. For a changed theme, whose refresh is tried again at the next request (auth), and for tests. Who needs the
+// hub's state as of now uses RefreshNow; everyone else goes on without waiting.
+func (p *People) WaitForRunning(ctx context.Context, d time.Duration) {
 	p.mu.Lock()
-	running, done := p.running, p.done
+	running := p.running
 	p.mu.Unlock()
-	if !running {
+	if running == nil {
 		return
 	}
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
-	case <-done:
+	case <-running.done:
+	case <-ctx.Done():
 	case <-timer.C:
 	}
 }

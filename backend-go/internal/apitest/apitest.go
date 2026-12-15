@@ -146,7 +146,7 @@ func New(t *testing.T) *World {
 
 	t.Cleanup(func() {
 		// A refresh still running beside a request finishes before the database goes
-		a.People.WaitForRunning(5 * time.Second)
+		a.People.WaitForRunning(context.Background(), 5*time.Second)
 		client.Forget(nil)
 		a.People.Forget()
 		a.Forget()
