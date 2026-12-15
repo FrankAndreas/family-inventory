@@ -733,9 +733,16 @@ def only_colour(colour):
         abs(have - want) <= 2 for corner in answer["picture"]["corners"] for have, want in zip(corner, colour))
 
 
+def exactly(status, headers, body):
+    return lambda answer, _=None: answer == {"status": status, "headers": headers, "body": body}
+
+
 NOT_SENT = "a filter sent empty counts as not sent; the page never sends one"
 ON_WHITE = "what is transparent becomes white, so black drawings on it stay readable (Python: black)"
 HIDDEN = "a hidden file is absent, also when its thing is in the bin (Python's answer tells that it exists)"
+NO_TYPE = "an empty answer (204) has no Content-Type"
+PAST_THE_END = "a range past a file's end: Go says so in words, with the file's own headers; status and Content-Range are equal"
+PAST_THE_END_HEADERS = {"content-range": f"bytes */{len(PDF)}", "content-type": "text/plain; charset=utf-8"}
 ALLOWED = {
     "upload damaged exif": Allowed(
         "a photo whose EXIF is damaged is still a photo (Python doesn't take it: Pillow trips over this one, a 500)",
@@ -753,6 +760,21 @@ ALLOWED = {
 } | {
     f"glass as {who}: {what}": Allowed(ON_WHITE, only_colour((0, 0, 0)), only_colour((255, 255, 255)))
     for who in READERS for what in ("file", "thumbnail")
+} | {
+    step: Allowed(NO_TYPE, exactly(204, {"content-type": "application/json"}, ""), exactly(204, {}, ""))
+    for step in (
+        "away with the damaged photo", "delete: receipt", "delete: own file by child",
+        "delete: file of a hidden thing to be", "delete: own file by child again", "delete: lamp", "delete: bike",
+        "delete: diary", "delete: secret", "delete: ring",
+    )
+} | {
+    "range bytes=999999-": Allowed(
+        PAST_THE_END,
+        exactly(416, PAST_THE_END_HEADERS | {"content-length": "0"}, ""),
+        exactly(416, PAST_THE_END_HEADERS | {
+            "content-length": "33", "x-content-type-options": "nosniff",
+            "content-disposition": "inline; filename*=utf-8''Anleitung%20%E2%80%9Eneu%E2%80%9C.pdf",
+        }, "invalid range: failed to overlap\n")),
 }
 # Not seen here: the people are refreshed beside a request (the session asks /api/users, which waits, after each change in
 # the hub), and an import is one transaction (a failed one leaves nothing in both backends).
