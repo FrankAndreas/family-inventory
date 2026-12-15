@@ -637,7 +637,8 @@ func TestAFormThatLacksSomethingIsRefused(t *testing.T) {
 	wantStatus(t, w.SendForm(a, thing, multipartB, form(kindPart("MANUAL"), file)), http.StatusCreated)
 }
 
-// An upload refused at its start is read to its end, or the client (nginx) would see a broken connection, not the answer.
+// An upload refused at its start is read to its end, or a client still sending it could see a broken connection, not the
+// answer.
 func TestALargeRefusedUploadGetsItsAnswer(t *testing.T) {
 	w := apitest.New(t)
 	a, c := w.Login(admin), w.AddPerson("Kim", "")

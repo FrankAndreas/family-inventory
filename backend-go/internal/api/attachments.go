@@ -286,7 +286,9 @@ func readUpload(r *http.Request, check func(kind string) error) (upload, error) 
 	var u upload
 	body := http.MaxBytesReader(nil, r.Body, maxForm)
 	r.Body = body
-	// Also after a refusal the rest is read: nginx passes an answer on only when it could send the whole request
+	// Also after a refusal the rest is read, for a client that sends its whole request before it looks at the answer: it
+	// would find the connection closed. nginx needs no help: it passes on an answer that comes early, such as the login's
+	// refusals, which read nothing
 	defer io.Copy(io.Discard, body)
 	reader, err := r.MultipartReader()
 	if err != nil {
