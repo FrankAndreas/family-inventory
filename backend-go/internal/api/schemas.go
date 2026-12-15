@@ -43,7 +43,9 @@ const (
 )
 
 func init() {
-	// A key in other letters ("Name") is an unknown key, as in Python; Huma would take it for the property
+	// A key in other letters ("Name") is an unknown key to Huma's validation, as in Python, so the strictTypes refuse
+	// it. The other types let unknown keys through, and Go's JSON then still takes such a key for the property: a
+	// custom field sent with both "value" and "Value" gets the later one
 	huma.ValidateStrictCasing = true
 }
 
@@ -73,7 +75,10 @@ func enumSchema(r huma.Registry, name string, values ...string) *huma.Schema {
 		for i, v := range values {
 			enum[i] = v
 		}
-		r.Map()[name] = &huma.Schema{Type: "string", Enum: enum}
+		s := &huma.Schema{Type: "string", Enum: enum}
+		// Huma does this for the schemas it makes, not for one put into the registry: a refusal would have no text
+		s.PrecomputeMessages()
+		r.Map()[name] = s
 	}
 	return &huma.Schema{Ref: "#/components/schemas/" + name}
 }
@@ -102,12 +107,12 @@ func withDefaults(s *huma.Schema, defaults map[string]any) *huma.Schema {
 	return s
 }
 
-// refuseNull is the refusal of a key sent as null that may be left out, but not be empty; nil when it wasn't.
+// refuseNull is the refusal of a key sent as null that can't be empty; nil when it wasn't.
 func refuseNull(prefix *huma.PathBuffer, key string, null bool) []error {
 	if !null {
 		return nil
 	}
-	return []error{&huma.ErrorDetail{Location: prefix.With(key), Message: "may be left out, but not be null"}}
+	return []error{&huma.ErrorDetail{Location: prefix.With(key), Message: "must not be null"}}
 }
 
 // trim trims *s as Pydantic's strip_whitespace does, and refuses it when nothing is left or it is longer than max then.
@@ -415,8 +420,7 @@ type BudgetThingsOut struct {
 // documented lists the types whose routes are not here yet (with those inside them), so the whole API's types can be held
 // against the frontend's. A type leaves the list with its route.
 var documented = []reflect.Type{
-	reflect.TypeFor[ThingPatch](), reflect.TypeFor[ThingIn](), reflect.TypeFor[DisposeIn](),
-	reflect.TypeFor[ThingOut](), reflect.TypeFor[HomeOut](), reflect.TypeFor[AttachmentPatch](),
+	reflect.TypeFor[AttachmentPatch](),
 	reflect.TypeFor[Body_add_attachment_api_things__thing_id__attachments_post](), reflect.TypeFor[BinOut](),
 	reflect.TypeFor[BudgetLinkOut](), reflect.TypeFor[BudgetPreview](), reflect.TypeFor[BudgetThingsIn](),
 	reflect.TypeFor[BudgetThingsOut](),
