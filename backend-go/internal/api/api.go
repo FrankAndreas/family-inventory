@@ -13,12 +13,19 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/frankandreas/family-hub/go/hub"
+
+	"github.com/frankandreas/family-inventory/backend/internal/auth"
 	"github.com/frankandreas/family-inventory/backend/internal/config"
 )
 
 // Deps is what the handlers need. Its fields come with the parts that use them.
 type Deps struct {
 	DB *sql.DB
+	// Hub is the family hub as the inventory sees it.
+	Hub *hub.Client
+	// Auth resolves the logins and owns the people refresh (nil: a new one for DB and Hub).
+	Auth *auth.Auth
 	// Now is the clock of the inventory's rules (nil: the real one); tests fix it.
 	Now func() time.Time
 }
@@ -31,6 +38,13 @@ type server struct {
 type healthOutput struct {
 	// A plain object, as FastAPI documents it (no schema of its own)
 	Body map[string]string
+}
+
+// loggedIn registers an operation behind the hub login (and the change header of a cookie login). Every /api route
+// but /api/config goes through it: login_routes_test.go fails for one that doesn't.
+func loggedIn[I, O any](s *server, op huma.Operation, handler func(context.Context, *I) (*O, error)) {
+	op.Middlewares = append(op.Middlewares, s.Auth.Middleware(s.api))
+	huma.Register(s.api, op, handler)
 }
 
 type requestKey struct{}
@@ -49,7 +63,8 @@ func New(deps Deps) http.Handler {
 	return mux
 }
 
-// Document is the API's OpenAPI document, as JSON (served at /openapi.json too). the frontend's types are generated from it.
+// Document is the API's OpenAPI document, as JSON (served at /openapi.json too). The frontend's types are
+// generated from it.
 func Document() ([]byte, error) {
 	s, _ := newServer(Deps{})
 	doc := s.api.OpenAPI()
@@ -59,6 +74,10 @@ func Document() ([]byte, error) {
 func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.Now == nil {
 		deps.Now = time.Now
+	}
+	if deps.Auth == nil {
+		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
+		deps.Auth.People.Now = deps.Now
 	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: humago.New(mux, newConfig())}
@@ -74,6 +93,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	}, func(ctx context.Context, _ *struct{}) (*healthOutput, error) {
 		return &healthOutput{Body: map[string]string{"status": "ok"}}, nil
 	})
+	s.registerUsers()
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }

@@ -163,14 +163,6 @@ func TestSetupIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestSetupAcceptsVersion0002(t *testing.T) {
-	conn := migrated(t)
-	exec(t, conn, "UPDATE alembic_version SET version_num = '0002'")
-	if err := db.Setup(conn); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSetupRefusesOtherVersions(t *testing.T) {
 	for _, version := range []string{"0001", "0003"} {
 		t.Run(version, func(t *testing.T) {

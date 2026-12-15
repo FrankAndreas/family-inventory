@@ -14,7 +14,7 @@ func TestSplitAsPython(t *testing.T) {
 		in   string
 		want []string
 	}{
-		{" a\tb c\x1fd ", []string{"a", "b", "c", "d"}},
+		{" a\tb\u00a0c\x1fd ", []string{"a", "b", "c", "d"}},
 		{"", []string{}},
 		{" \n\t ", []string{}},
 		{"Kaffee  maschine", []string{"Kaffee", "maschine"}},
@@ -27,7 +27,7 @@ func TestSplitAsPython(t *testing.T) {
 }
 
 func TestStripCasefoldLenCutAsPython(t *testing.T) {
-	if got := pytext.Strip("\x1f  Lena \x1c\n"); got != "Lena" {
+	if got := pytext.Strip("\x1f\u00a0 Lena \x1c\n"); got != "Lena" {
 		t.Errorf("Strip = %q", got)
 	}
 	if got := pytext.Casefold("Straße"); got != "strasse" {
