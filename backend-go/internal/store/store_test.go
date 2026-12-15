@@ -163,6 +163,11 @@ func (c *counting) QueryContext(ctx context.Context, query string, args ...any) 
 	return c.DBTX.QueryContext(ctx, query, args...)
 }
 
+func (c *counting) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	c.n++
+	return c.DBTX.QueryRowContext(ctx, query, args...)
+}
+
 func TestAListCostsFourQueriesAndAnEmptyOneOne(t *testing.T) {
 	conn := migrated(t)
 	c := &counting{DBTX: conn}
@@ -170,11 +175,29 @@ func TestAListCostsFourQueriesAndAnEmptyOneOne(t *testing.T) {
 	if err != nil || len(got) != 0 || c.n != 1 {
 		t.Fatalf("empty: %d things, %v, %d queries; want 0, nil, 1", len(got), err, c.n)
 	}
+	// Two things with fields and attachments, owned by two people: one query each for the things, fields, attachments
+	// and owners
 	thing(t, conn, "t1", 2, "ALL", "2026-02-01 10:00:00.000000", "")
 	thing(t, conn, "t2", 3, "ALL", "2026-02-01 10:00:00.000000", "")
+	for _, id := range []string{"t1", "t2"} {
+		exec(t, conn, `INSERT INTO thing_fields (thing_id, position, label, value) VALUES (?, 0, 'l', 'v')`, id)
+		exec(t, conn, `INSERT INTO attachments (id, thing_id, kind, filename, content_type, size, uploaded_by, created_at)
+			VALUES (?, ?, 'PHOTO', 'f.jpg', 'image/jpeg', 1, 1, '2026-02-01 10:00:00.000000')`, "a-"+id, id)
+	}
 	c.n = 0
-	if got, err = store.Visible(context.Background(), c, viewer(1, "PARENT"), false); err != nil || len(got) != 2 || c.n != 4 {
-		t.Fatalf("two things: %d things, %v, %d queries; want 2, nil, 4", len(got), err, c.n)
+	got, err = store.Visible(context.Background(), c, viewer(1, "PARENT"), false)
+	if err != nil || len(got) != 2 || c.n != 4 || len(got[0].Fields) != 1 || len(got[1].Attachments) != 1 {
+		t.Fatalf("two things: %d things, %v, %d queries; want 2, nil, 4 (with fields and attachments)", len(got), err, c.n)
+	}
+
+	// Only the Household's things: no owners to load, so three
+	house := migrated(t)
+	thing(t, house, "h1", nil, "ALL", "2026-02-02 10:00:00.000000", "")
+	exec(t, house, `INSERT INTO thing_fields (thing_id, position, label, value) VALUES ('h1', 0, 'l', 'v')`)
+	c = &counting{DBTX: house}
+	got, err = store.Visible(context.Background(), c, viewer(1, "PARENT"), false)
+	if err != nil || len(got) != 1 || c.n != 3 || got[0].Owner != nil {
+		t.Fatalf("Household only: %d things, %v, %d queries; want 1, nil, 3", len(got), err, c.n)
 	}
 }
 
