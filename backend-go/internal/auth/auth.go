@@ -219,7 +219,12 @@ func (a *Auth) resolve(ctx context.Context, login hub.Login, outside bool) (q.Us
 		return q.User{}, false, apierr.New(http.StatusForbidden, "no_access", nil)
 	}
 	reload := func() error {
-		user, err = q.New(a.DB).UserByID(ctx, user.ID)
+		user, found, err = a.active(ctx, person.ID)
+		if err == nil && !found {
+			// The refresh hid the row: removed from the hub a moment ago, whatever the kept login says. The row still has
+			// its old role, which must not count any more; their next request gets the same answer
+			err = apierr.New(http.StatusForbidden, "no_access", nil)
+		}
 		return err
 	}
 	switch {
