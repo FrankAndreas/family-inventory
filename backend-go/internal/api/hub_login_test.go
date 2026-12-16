@@ -749,6 +749,27 @@ func TestTheRowCountsWhenThePeopleWereApplied(t *testing.T) {
 	}
 }
 
+// Someone removed from the hub a moment ago, whose kept login still has access but a lower role than the row: the refresh
+// another request makes lists the others only, so the row is hidden with its old role. That role must not count any more.
+func TestSomeoneJustRemovedKeepsNoOldRights(t *testing.T) {
+	w := apitest.New(t)
+	headers := w.AddPerson("Mama", "PARENT")
+	wantStatus(t, me(w, headers), 200)
+	w.Hub.SetRole("Mama", "CHILD")
+	if s, err := w.Client.Session(hub.Login{Token: fakehub.Token("Mama")}); err != nil || !s.Access || s.Person.Role != "CHILD" {
+		t.Fatalf("the login kept: %+v, %v", s, err)
+	}
+	w.Hub.DiscardAccess("Mama") // the app doesn't hear about it
+	w.Client.Transport = func(path string, h map[string]string) (int, []byte, error) {
+		if strings.HasSuffix(path, "/people") {
+			h = bearerOf(admin) // the people as Admin's request gets them
+		}
+		return w.Hub.Transport(path, h)
+	}
+	wantError(t, me(w, headers), 403, "no_access")
+	wantError(t, me(w, headers), 403, "no_access") // and so it stays
+}
+
 // A client that hangs up while its login is looked up is no fault of the app (as apierr has it), so no error is logged.
 func TestAClientHangingUpDuringTheLoginIsNoErrorInTheLog(t *testing.T) {
 	w := apitest.New(t)
