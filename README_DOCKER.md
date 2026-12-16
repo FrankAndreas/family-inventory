@@ -194,10 +194,11 @@ settings. An installation made with today's `docker-compose.yml` needs nothing f
 
 For now both names get the same image. `backend-go` will stop being published.
 
-**Going back** before the next update: this change leaves no new `:previous`. If there is a `backend:previous`, it is the
-Python image from before the trial, so **don't use it** with the steps above. The image that ran before the change is
-still there as `backend-go:latest`: put the old image line back and start it without the script, which would fetch the
-newest image first. The database stays as it is.
+**Going back** before the next update: first disable the scheduled task, until a fixed version is published; it would
+install the newest image again. This change leaves no new `:previous`. If there is a `backend:previous`, it is the Python
+image from before the trial, so **don't use it** with the steps above. The image that ran before the change is still there
+as `backend-go:latest`: put the old image line back and start it without the script, which would fetch the newest image
+first. The database stays as it is.
 
 ```bash
 sudo docker-compose up -d backend && sudo docker-compose restart frontend
@@ -228,15 +229,16 @@ What happens otherwise:
 
 - **The healthcheck line is still Python's:** the Go backend is installed and the app works, but Docker counts the container
   as unhealthy, because there is no Python in it. The script waits five minutes and ends with "FAILED: backend not healthy
-  after 300s", and every night after that with "FAILED: up to date, but the backend is not healthy". Nothing is lost: swap
-  the line and run `nas-update.sh --force`.
+  after 300s", and every night after that with "FAILED: up to date, but the backend is not healthy". Nothing is lost: copy
+  the current script (an older one can't back up the Go backend and stops), swap the line, then run
+  `nas-update.sh --force`, in this order.
 - **The script is older than the Go backend:** it makes its backup with the container's Python. This one update still works if
   the Python backend is running; every later one ends with "FAILED: database backup failed, not updating" and installs
-  nothing. Copy the current script.
+  nothing, also with `--force`. Copy the current script. The oldest one makes no backup at all if the container was removed.
 - **The database is older than version `0002`** (Python updated it at its start, so only if the app wasn't updated for
   long): the Go backend doesn't start and changes nothing; `sudo docker logs inventory-backend` says "the database is at
   version "0001", this backend needs 0002". Run the last Python version once (next paragraph): it updates the database.
-  Then start again with step 1.
+  Then change to Go as under "From there to Go again" below, with `--force`.
 
 **Going back to Python:** the last Python images keep names of their own. Put both lines in place,
 
@@ -247,10 +249,15 @@ What happens otherwise:
       test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]
 ```
 
-and run `sudo /volume1/docker/inventory/nas-update.sh --force`. Keep the database as it is, nothing has to be restored. The
-nightly update then leaves the backend alone, as that image never changes. Right after the first Go update
-`backend:previous` is the Python image as well, but "Rolling back an update" alone isn't enough: without Python's
-healthcheck line the container counts as unhealthy.
+and run `sudo /volume1/docker/inventory/nas-update.sh --force`. Keep the database as it is, nothing has to be restored. This
+is a stopgap: the nightly update goes on updating the frontend, but this backend image never changes and gets no fixes.
+
+Right after the first Go update `backend:previous` is the Python image as well, but "Rolling back an update" alone isn't
+enough: without Python's healthcheck line the container counts as unhealthy.
+
+**From there to Go again:** set the image line to `ghcr.io/frankandreas/family-inventory/backend:latest` and the test to
+`[ "CMD", "inventory", "healthcheck" ]`, then run `nas-update.sh --force`. Without `--force` the script says "Up to date" and
+Python goes on running.
 
 ### What is different with Go
 

@@ -11,6 +11,8 @@ Date: 2026-12-15. Status: approved (2026-12-15).
 > - The image is published under both names, `backend` and `backend-go`, until the NAS uses the plain one.
 > - `nas-update.sh` can still back up through a running Python container, for installations that come from Python.
 > - `scripts/dev-backend.sh` stays, for the Go backend.
+> - The deleted `scripts/test-parity.sh` also failed CI when a Go test was skipped or built only on some systems. Nothing
+>   checks that now.
 > - The migration runner is still to come, with the first schema change (`0003`).
 
 Follows the family survey's move (family-survey `docs/superpowers/specs/2026-12-14-go-backend-design.md`, "the survey
