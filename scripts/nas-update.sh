@@ -53,12 +53,14 @@ PARTIAL="$BACKUP_DIR/.partial"
 
 # Only one run at a time (mkdir is atomic; flock isn't available everywhere).
 # A run that was killed (e.g. by a shutdown) leaves its lock: it counts only while
-# the process that made it is still this script
+# the process that made it is still this script (and not this very run, which may
+# have got the same process id after a restart)
 LOCK_DIR="$APP_DIR/.update.lock"
 lock_is_stale() {
     local pid
     pid=$(cat "$LOCK_DIR/pid" 2>/dev/null)
-    [ -n "$pid" ] && ! grep -qaF "$(basename "$0")" "/proc/$pid/cmdline" 2>/dev/null
+    [ -n "$pid" ] || return 1
+    [ "$pid" = $$ ] || ! grep -qaF "$(basename "$0")" "/proc/$pid/cmdline" 2>/dev/null
 }
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
     if lock_is_stale; then
@@ -197,10 +199,13 @@ os.unlink(tmp.name)
 
 # True if the file is a whole backup of a database with content: the Go backend
 # makes a valid copy of an empty file, too. Both backends' databases have the
-# table alembic_version
+# table alembic_version. Says on stderr what is wrong
 backup_is_good() {
-    gzip -t "$1" && [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
-        && [ "$(gzip -dc "$1" | grep -ac alembic_version)" -gt 0 ]
+    gzip -t "$1" || { echo "The backup is not a whole gzip file" >&2; return 1; }
+    [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
+        || { echo "The backup is not a SQLite database" >&2; return 1; }
+    [ "$(gzip -dc "$1" | grep -ac alembic_version)" -gt 0 ] \
+        || { echo "The backup has no inventory tables: the database is empty" >&2; return 1; }
 }
 
 backend_cid=$(container_of backend) || fail "cannot look up the backend container, not updating"

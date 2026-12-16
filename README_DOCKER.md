@@ -161,7 +161,7 @@ sudo docker tag ghcr.io/frankandreas/family-inventory/frontend:previous ghcr.io/
 #    was killed during a write is removed just before: SQLite would apply it to the restored database.
 sudo docker stop inventory-backend
 sudo sh -c 'gunzip -c db-backups/inventory-YYYYMMDD-HHMMSS.sqlite.gz > data/restored.db &&
-    chown --reference=data/inventory.db data/restored.db &&
+    chown --reference=data data/restored.db &&
     rm -f data/inventory.db-journal &&
     mv data/restored.db data/inventory.db'
 
