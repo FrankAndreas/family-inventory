@@ -157,10 +157,12 @@ sudo docker tag ghcr.io/frankandreas/family-inventory/frontend:previous ghcr.io/
 # 2. Restore the database from the backup taken right before the update
 #    (the new version may have changed it). Changes made since the update are lost.
 #    The backup is unpacked next to the database and replaces it only if it is whole: after an
-#    error from gunzip the database is as it was; take an older backup then.
+#    error from gunzip the database is as it was; take an older backup then. A journal left by a backend that
+#    was killed during a write is removed just before: SQLite would apply it to the restored database.
 sudo docker stop inventory-backend
 sudo sh -c 'gunzip -c db-backups/inventory-YYYYMMDD-HHMMSS.sqlite.gz > data/restored.db &&
     chown --reference=data/inventory.db data/restored.db &&
+    rm -f data/inventory.db-journal &&
     mv data/restored.db data/inventory.db'
 
 # 3. Start the previous version
