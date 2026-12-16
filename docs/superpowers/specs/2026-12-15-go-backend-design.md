@@ -1,6 +1,6 @@
 # Inventory backend in Go — design
 
-Date: 2026-12-15. Status: draft for review.
+Date: 2026-12-15. Status: approved (2026-12-15).
 
 Follows the family survey's move (family-survey `docs/superpowers/specs/2026-12-14-go-backend-design.md`, "the survey
 design" below). What that one settled and this one doesn't mention applies here too.
