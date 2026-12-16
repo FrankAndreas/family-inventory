@@ -1,1016 +1,7 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "Family Inventory API",
-    "version": "0.1.0"
-  },
-  "paths": {
-    "/api/config": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Public Config",
-        "description": "What the pages need before anyone is logged in (e.g. \"no access\"): where the hub is (to log in), where logging\nout goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and\nthe language for browsers that speak neither German nor English.",
-        "operationId": "public_config_api_config_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfigOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/me": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Me",
-        "operationId": "me_api_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/users": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "List Users",
-        "description": "The people the hub lists for the inventory, for the owner picker: the hub's current state, not the one of up to\na minute ago.",
-        "operationId": "list_users_api_users_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PersonOut"
-                  },
-                  "type": "array",
-                  "title": "Response List Users Api Users Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/things": {
-      "post": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Create Thing",
-        "operationId": "create_thing_api_things_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ThingIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThingOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "things"
-        ],
-        "summary": "List Things",
-        "operationId": "list_things_api_things_get",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "Q"
-            }
-          },
-          {
-            "name": "owner",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Owner"
-            }
-          },
-          {
-            "name": "warranty",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "const": "running",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Warranty"
-            }
-          },
-          {
-            "name": "budget_transaction",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Budget Transaction"
-            }
-          },
-          {
-            "name": "budget_asset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Budget Asset"
-            }
-          },
-          {
-            "name": "disposed",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "false",
-                "true",
-                "all"
-              ],
-              "type": "string",
-              "default": "false",
-              "title": "Disposed"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ThingSummary"
-                  },
-                  "title": "Response List Things Api Things Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/things/{thing_id}": {
-      "get": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Get Thing",
-        "operationId": "get_thing_api_things__thing_id__get",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThingOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Update Thing",
-        "operationId": "update_thing_api_things__thing_id__patch",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ThingPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThingOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Delete Thing",
-        "operationId": "delete_thing_api_things__thing_id__delete",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/things/{thing_id}/dispose": {
-      "post": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Dispose Thing",
-        "operationId": "dispose_thing_api_things__thing_id__dispose_post",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DisposeIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThingOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/home": {
-      "get": {
-        "tags": [
-          "things"
-        ],
-        "summary": "Home",
-        "operationId": "home_api_home_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/things/{thing_id}/attachments": {
-      "post": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Add Attachment",
-        "operationId": "add_attachment_api_things__thing_id__attachments_post",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_add_attachment_api_things__thing_id__attachments_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttachmentOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/attachments/{attachment_id}": {
-      "get": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Get File",
-        "operationId": "get_file_api_attachments__attachment_id__get",
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Attachment Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Change Attachment",
-        "operationId": "change_attachment_api_attachments__attachment_id__patch",
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Attachment Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AttachmentPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttachmentOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Delete Attachment",
-        "operationId": "delete_attachment_api_attachments__attachment_id__delete",
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Attachment Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/attachments/{attachment_id}/thumbnail": {
-      "get": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Get Thumbnail",
-        "operationId": "get_thumbnail_api_attachments__attachment_id__thumbnail_get",
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Attachment Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bin": {
-      "get": {
-        "tags": [
-          "bin"
-        ],
-        "summary": "List Bin",
-        "operationId": "list_bin_api_bin_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BinOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bin/things/{thing_id}/restore": {
-      "post": {
-        "tags": [
-          "bin"
-        ],
-        "summary": "Restore Thing",
-        "operationId": "restore_thing_api_bin_things__thing_id__restore_post",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThingOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bin/attachments/{attachment_id}/restore": {
-      "post": {
-        "tags": [
-          "bin"
-        ],
-        "summary": "Restore Attachment",
-        "operationId": "restore_attachment_api_bin_attachments__attachment_id__restore_post",
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Attachment Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttachmentOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/budget-links": {
-      "get": {
-        "tags": [
-          "budget"
-        ],
-        "summary": "Budget Links Of",
-        "operationId": "budget_links_of_api_budget_links_get",
-        "parameters": [
-          {
-            "name": "transaction",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Transaction"
-            }
-          },
-          {
-            "name": "asset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Asset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetLinksOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/budget/transactions/{transaction_id}": {
-      "get": {
-        "tags": [
-          "budget"
-        ],
-        "summary": "Preview Transaction",
-        "operationId": "preview_transaction_api_budget_transactions__transaction_id__get",
-        "parameters": [
-          {
-            "name": "transaction_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Transaction Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetPreview"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/budget/assets/{asset_id}": {
-      "get": {
-        "tags": [
-          "budget"
-        ],
-        "summary": "Preview Asset",
-        "operationId": "preview_asset_api_budget_assets__asset_id__get",
-        "parameters": [
-          {
-            "name": "asset_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Asset Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetPreview"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/budget/things": {
-      "post": {
-        "tags": [
-          "budget"
-        ],
-        "summary": "Things From Budget",
-        "operationId": "things_from_budget_api_budget_things_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BudgetThingsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetThingsOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/things/{thing_id}/budget-link": {
-      "get": {
-        "tags": [
-          "budget"
-        ],
-        "summary": "Budget Link",
-        "operationId": "budget_link_api_things__thing_id__budget_link_get",
-        "parameters": [
-          {
-            "name": "thing_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Thing Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetLinkOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/health": {
-      "get": {
-        "summary": "Health",
-        "operationId": "health_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    }
-  },
   "components": {
     "schemas": {
       "AttachmentKind": {
-        "type": "string",
         "enum": [
           "PHOTO",
           "MANUAL",
@@ -1018,44 +9,38 @@
           "WARRANTY",
           "OTHER"
         ],
-        "title": "AttachmentKind"
+        "type": "string"
       },
       "AttachmentOut": {
         "properties": {
+          "content_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "has_thumbnail": {
+            "type": "boolean"
+          },
           "id": {
-            "type": "string",
-            "title": "Id"
+            "type": "string"
           },
           "kind": {
             "$ref": "#/components/schemas/AttachmentKind"
           },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "content_type": {
-            "type": "string",
-            "title": "Content Type"
-          },
           "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "has_thumbnail": {
-            "type": "boolean",
-            "title": "Has Thumbnail"
+            "format": "int64",
+            "type": "integer"
           },
           "uploaded_by": {
-            "type": "integer",
-            "title": "Uploaded By"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "format": "int64",
+            "type": "integer"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "kind",
@@ -1066,76 +51,69 @@
           "uploaded_by",
           "created_at"
         ],
-        "title": "AttachmentOut"
+        "type": "object"
       },
       "AttachmentPatch": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/AttachmentKind"
           }
         },
-        "additionalProperties": false,
-        "type": "object",
         "required": [
           "kind"
         ],
-        "title": "AttachmentPatch"
+        "type": "object"
       },
       "BinAttachment": {
         "properties": {
+          "content_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "has_thumbnail": {
+            "type": "boolean"
+          },
           "id": {
-            "type": "string",
-            "title": "Id"
+            "type": "string"
           },
           "kind": {
             "$ref": "#/components/schemas/AttachmentKind"
           },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "content_type": {
-            "type": "string",
-            "title": "Content Type"
+          "purge_on": {
+            "format": "date-time",
+            "type": "string"
           },
           "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "has_thumbnail": {
-            "type": "boolean",
-            "title": "Has Thumbnail"
-          },
-          "uploaded_by": {
-            "type": "integer",
-            "title": "Uploaded By"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "format": "int64",
+            "type": "integer"
           },
           "thing_id": {
-            "type": "string",
-            "title": "Thing Id"
+            "type": "string"
           },
           "thing_name": {
-            "type": "string",
-            "title": "Thing Name"
+            "type": "string"
           },
-          "deleted_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Deleted At"
-          },
-          "purge_on": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Purge On"
+          "uploaded_by": {
+            "format": "int64",
+            "type": "integer"
           }
         },
-        "type": "object",
         "required": [
+          "thing_id",
+          "thing_name",
+          "deleted_at",
+          "purge_on",
           "id",
           "kind",
           "filename",
@@ -1143,143 +121,99 @@
           "size",
           "has_thumbnail",
           "uploaded_by",
-          "created_at",
-          "thing_id",
-          "thing_name",
-          "deleted_at",
-          "purge_on"
+          "created_at"
         ],
-        "title": "BinAttachment"
+        "type": "object"
       },
       "BinOut": {
         "properties": {
-          "things": {
-            "items": {
-              "$ref": "#/components/schemas/BinThing"
-            },
-            "type": "array",
-            "title": "Things"
-          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/BinAttachment"
             },
-            "type": "array",
-            "title": "Attachments"
+            "type": "array"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/BinThing"
+            },
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "things",
           "attachments"
         ],
-        "title": "BinOut"
+        "type": "object"
       },
       "BinThing": {
         "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
+          "cover_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "name": {
-            "type": "string",
-            "title": "Name"
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
           },
           "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           },
           "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "owner_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Name"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purge_on": {
+            "format": "date-time",
+            "type": "string"
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility"
           },
           "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
-          },
-          "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
-          },
-          "deleted_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Deleted At"
-          },
-          "purge_on": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Purge On"
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "type": "object",
         "required": [
+          "deleted_at",
+          "purge_on",
           "id",
           "name",
           "manufacturer",
@@ -1289,177 +223,136 @@
           "visibility",
           "warranty_until",
           "disposed_on",
-          "cover_id",
-          "deleted_at",
-          "purge_on"
+          "cover_id"
         ],
-        "title": "BinThing"
+        "type": "object"
       },
       "Body_add_attachment_api_things__thing_id__attachments_post": {
         "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "type": "string"
+          },
           "kind": {
             "$ref": "#/components/schemas/AttachmentKind"
-          },
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
           }
         },
-        "type": "object",
         "required": [
           "kind",
           "file"
         ],
-        "title": "Body_add_attachment_api_things__thing_id__attachments_post"
+        "type": "object"
       },
       "BudgetLinkOut": {
         "properties": {
           "url": {
-            "type": "string",
-            "title": "Url"
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "url"
         ],
-        "title": "BudgetLinkOut",
-        "description": "Where a thing's booking is in the budget (the browser's address)."
+        "type": "object"
       },
       "BudgetLinkThing": {
         "properties": {
           "id": {
-            "type": "string",
-            "title": "Id"
+            "type": "string"
           },
           "name": {
-            "type": "string",
-            "title": "Name"
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name"
         ],
-        "title": "BudgetLinkThing"
+        "type": "object"
       },
       "BudgetLinksOut": {
         "properties": {
+          "hidden": {
+            "format": "int64",
+            "type": "integer"
+          },
           "visible": {
             "items": {
               "$ref": "#/components/schemas/BudgetLinkThing"
             },
-            "type": "array",
-            "title": "Visible"
-          },
-          "hidden": {
-            "type": "integer",
-            "title": "Hidden"
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "visible",
           "hidden"
         ],
-        "title": "BudgetLinksOut",
-        "description": "The things a booking became, as far as the viewer sees them; the others are only counted."
+        "type": "object"
       },
       "BudgetPreview": {
         "properties": {
-          "source": {
-            "type": "string",
-            "enum": [
-              "transaction",
-              "asset"
-            ],
-            "title": "Source"
-          },
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "transaction_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transaction Id"
+          "amount_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date"
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "amount_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount Cents"
-          },
-          "suggested_owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggested Owner Id"
+          "id": {
+            "type": "string"
           },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BudgetPreviewItem"
             },
-            "type": "array",
-            "title": "Items"
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/BudgetLinksOut"
           },
           "receipts": {
             "items": {
               "$ref": "#/components/schemas/BudgetReceipt"
             },
-            "type": "array",
-            "title": "Receipts"
+            "type": "array"
           },
-          "links": {
-            "$ref": "#/components/schemas/BudgetLinksOut"
+          "source": {
+            "enum": [
+              "transaction",
+              "asset"
+            ],
+            "type": "string"
+          },
+          "suggested_owner_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "transaction_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "type": "object",
         "required": [
           "source",
           "id",
@@ -1473,40 +366,31 @@
           "receipts",
           "links"
         ],
-        "title": "BudgetPreview",
-        "description": "A booking or an investment of the budget, as the page offers it for new things."
+        "type": "object"
       },
       "BudgetPreviewItem": {
         "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
-            "type": "string",
-            "title": "Id"
+            "type": "string"
           },
           "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "amount_cents": {
-            "type": "integer",
-            "title": "Amount Cents"
-          },
-          "suggested_owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggested Owner Id"
+            "type": "string"
           },
           "pickable": {
-            "type": "boolean",
-            "title": "Pickable"
+            "type": "boolean"
+          },
+          "suggested_owner_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name",
@@ -1514,246 +398,172 @@
           "suggested_owner_id",
           "pickable"
         ],
-        "title": "BudgetPreviewItem",
-        "description": "A line of the booking's receipt."
+        "type": "object"
       },
       "BudgetReceipt": {
         "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
           "content_type": {
-            "type": "string",
-            "title": "Content Type"
+            "type": "string"
           },
           "copied": {
-            "type": "boolean",
-            "title": "Copied"
+            "type": "boolean"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "filename",
           "content_type",
           "copied"
         ],
-        "title": "BudgetReceipt"
+        "type": "object"
       },
       "BudgetThingIn": {
+        "additionalProperties": false,
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name"
+          "budget_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
+          "cover_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "shop": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shop"
+          "fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldIn"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_cents": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_public": {
+            "default": false,
+            "type": "boolean"
+          },
+          "purchase_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shop": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility",
             "default": "ALL"
           },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date"
-          },
-          "price_cents": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Cents"
-          },
-          "price_public": {
-            "type": "boolean",
-            "title": "Price Public",
-            "default": false
-          },
           "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
-          },
-          "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/FieldIn"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Fields",
-            "default": []
-          },
-          "budget_item_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Budget Item Id"
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "additionalProperties": false,
-        "type": "object",
         "required": [
           "name"
         ],
-        "title": "BudgetThingIn"
+        "type": "object"
       },
       "BudgetThingsIn": {
+        "additionalProperties": false,
         "properties": {
+          "id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "type": "string"
+          },
           "source": {
-            "type": "string",
             "enum": [
               "transaction",
               "asset"
             ],
-            "title": "Source"
-          },
-          "id": {
-            "type": "string",
-            "maxLength": 36,
-            "minLength": 1,
-            "title": "Id"
+            "type": "string"
           },
           "things": {
             "items": {
               "$ref": "#/components/schemas/BudgetThingIn"
             },
-            "type": "array",
             "maxItems": 20,
             "minItems": 1,
-            "title": "Things"
+            "type": "array"
           }
         },
-        "additionalProperties": false,
-        "type": "object",
         "required": [
           "source",
           "id",
           "things"
         ],
-        "title": "BudgetThingsIn"
+        "type": "object"
       },
       "BudgetThingsOut": {
         "properties": {
@@ -1761,102 +571,84 @@
             "items": {
               "$ref": "#/components/schemas/ThingOut"
             },
-            "type": "array",
-            "title": "Things"
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "things"
         ],
-        "title": "BudgetThingsOut"
+        "type": "object"
       },
       "ConfigOut": {
         "properties": {
-          "hub_public_url": {
-            "type": "string",
-            "title": "Hub Public Url"
-          },
-          "logout_url": {
-            "type": "string",
-            "title": "Logout Url"
-          },
           "default_language": {
-            "type": "string",
             "enum": [
               "de",
               "en"
             ],
-            "title": "Default Language"
+            "type": "string"
+          },
+          "hub_public_url": {
+            "type": "string"
+          },
+          "logout_url": {
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "hub_public_url",
           "logout_url",
           "default_language"
         ],
-        "title": "ConfigOut"
+        "type": "object"
       },
       "DisposeIn": {
+        "additionalProperties": false,
         "properties": {
           "disposed_on": {
-            "type": "string",
             "format": "date",
-            "title": "Disposed On"
+            "type": "string"
           },
           "remove_manuals_and_photos": {
-            "type": "boolean",
-            "title": "Remove Manuals And Photos",
-            "default": false
+            "default": false,
+            "type": "boolean"
           }
         },
-        "additionalProperties": false,
-        "type": "object",
         "required": [
           "disposed_on"
         ],
-        "title": "DisposeIn"
+        "type": "object"
       },
       "FieldIn": {
         "properties": {
           "label": {
-            "type": "string",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Label"
+            "type": "string"
           },
           "value": {
-            "type": "string",
             "maxLength": 500,
-            "title": "Value"
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "label",
           "value"
         ],
-        "title": "FieldIn",
-        "description": "A custom field (\"Seriennummer\": \"SN-0042\")."
+        "type": "object"
       },
       "FieldOut": {
         "properties": {
           "label": {
-            "type": "string",
-            "title": "Label"
+            "type": "string"
           },
           "value": {
-            "type": "string",
-            "title": "Value"
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "label",
           "value"
         ],
-        "title": "FieldOut"
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1864,12 +656,10 @@
             "items": {
               "$ref": "#/components/schemas/ValidationError"
             },
-            "type": "array",
-            "title": "Detail"
+            "type": "array"
           }
         },
-        "type": "object",
-        "title": "HTTPValidationError"
+        "type": "object"
       },
       "HomeOut": {
         "properties": {
@@ -1877,55 +667,47 @@
             "items": {
               "$ref": "#/components/schemas/ThingSummary"
             },
-            "type": "array",
-            "title": "Ending Soon"
+            "type": "array"
           },
           "recent": {
             "items": {
               "$ref": "#/components/schemas/ThingSummary"
             },
-            "type": "array",
-            "title": "Recent"
+            "type": "array"
           }
         },
-        "type": "object",
         "required": [
           "ending_soon",
           "recent"
         ],
-        "title": "HomeOut"
+        "type": "object"
       },
       "MeOut": {
         "properties": {
           "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "role": {
-            "$ref": "#/components/schemas/UserRole"
+            "format": "int64",
+            "type": "integer"
           },
           "language": {
-            "type": "string",
             "enum": [
               "de",
               "en"
             ],
-            "title": "Language"
+            "type": "string"
           },
-          "theme": {
-            "type": "string",
-            "title": "Theme"
+          "name": {
+            "type": "string"
           },
           "outside": {
-            "type": "boolean",
-            "title": "Outside"
+            "type": "boolean"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "theme": {
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name",
@@ -1934,405 +716,269 @@
           "theme",
           "outside"
         ],
-        "title": "MeOut"
+        "type": "object"
       },
       "PersonOut": {
         "properties": {
           "id": {
-            "type": "integer",
-            "title": "Id"
+            "format": "int64",
+            "type": "integer"
           },
           "name": {
-            "type": "string",
-            "title": "Name"
+            "type": "string"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name",
           "role"
         ],
-        "title": "PersonOut",
-        "description": "What the owner picker needs of a person."
+        "type": "object"
       },
       "ThingIn": {
+        "additionalProperties": false,
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name"
+          "cover_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "shop": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shop"
+          "fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldIn"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_cents": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_public": {
+            "default": false,
+            "type": "boolean"
+          },
+          "purchase_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shop": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility",
             "default": "ALL"
           },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date"
-          },
-          "price_cents": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Cents"
-          },
-          "price_public": {
-            "type": "boolean",
-            "title": "Price Public",
-            "default": false
-          },
           "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
-          },
-          "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/FieldIn"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Fields",
-            "default": []
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "additionalProperties": false,
-        "type": "object",
         "required": [
           "name"
         ],
-        "title": "ThingIn",
-        "description": "A new thing: a name; everything else may be left out (then Household, visible to all)."
+        "type": "object"
       },
       "ThingOut": {
         "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "type": "array"
           },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "shop": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shop"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
-          },
-          "owner_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Name"
-          },
-          "owner_removed": {
-            "type": "boolean",
-            "title": "Owner Removed"
-          },
-          "visibility": {
-            "$ref": "#/components/schemas/Visibility"
-          },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date"
-          },
-          "price_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Cents"
-          },
-          "price_entered_by": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Entered By"
-          },
-          "price_public": {
-            "type": "boolean",
-            "title": "Price Public"
-          },
-          "price_hidden": {
-            "type": "boolean",
-            "title": "Price Hidden"
-          },
-          "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
+          "budget_linked": {
+            "type": "boolean"
           },
           "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
-          },
-          "created_by": {
-            "type": "integer",
-            "title": "Created By"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
-            "type": "string",
             "format": "date-time",
-            "title": "Created At"
+            "type": "string"
           },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
+          "created_by": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/FieldOut"
             },
-            "type": "array",
-            "title": "Fields"
+            "type": "array"
           },
-          "attachments": {
-            "items": {
-              "$ref": "#/components/schemas/AttachmentOut"
-            },
-            "type": "array",
-            "title": "Attachments"
+          "id": {
+            "type": "string"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "owner_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_removed": {
+            "type": "boolean"
+          },
+          "price_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_entered_by": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_hidden": {
+            "type": "boolean"
+          },
+          "price_public": {
+            "type": "boolean"
+          },
+          "purchase_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "receipts_hidden": {
-            "type": "integer",
-            "title": "Receipts Hidden"
+            "format": "int64",
+            "type": "integer"
           },
-          "budget_linked": {
-            "type": "boolean",
-            "title": "Budget Linked"
+          "shop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          },
+          "warranty_until": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name",
@@ -2361,264 +1007,167 @@
           "receipts_hidden",
           "budget_linked"
         ],
-        "title": "ThingOut"
+        "type": "object"
       },
       "ThingPatch": {
+        "additionalProperties": false,
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name"
+          "cover_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "shop": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shop"
+          "fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldIn"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_cents": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_public": {
+            "default": false,
+            "type": "boolean"
+          },
+          "purchase_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shop": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility",
             "default": "ALL"
           },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date"
-          },
-          "price_cents": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Cents"
-          },
-          "price_public": {
-            "type": "boolean",
-            "title": "Price Public",
-            "default": false
-          },
           "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
-          },
-          "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/FieldIn"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Fields",
-            "default": []
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "ThingPatch",
-        "description": "A change: only the keys sent change (things.update reads model_dump(exclude_unset=True)). `fields`, when sent,\nreplaces the whole list."
+        "type": "object"
       },
       "ThingSummary": {
         "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
+          "cover_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "name": {
-            "type": "string",
-            "title": "Name"
+          "disposed_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
           },
           "manufacturer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Manufacturer"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           },
           "owner_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "owner_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Name"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility"
           },
           "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
-          },
-          "disposed_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposed On"
-          },
-          "cover_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Id"
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "type": "object",
         "required": [
           "id",
           "name",
@@ -2631,19 +1180,21 @@
           "disposed_on",
           "cover_id"
         ],
-        "title": "ThingSummary",
-        "description": "A line in a list: no price, so a list can't leak one."
+        "type": "object"
       },
       "UserRole": {
-        "type": "string",
         "enum": [
           "PARENT",
           "CHILD"
         ],
-        "title": "UserRole"
+        "type": "string"
       },
       "ValidationError": {
         "properties": {
+          "ctx": {
+            "type": "object"
+          },
+          "input": {},
           "loc": {
             "items": {
               "anyOf": [
@@ -2655,42 +1206,1049 @@
                 }
               ]
             },
-            "type": "array",
-            "title": "Location"
+            "type": "array"
           },
           "msg": {
-            "type": "string",
-            "title": "Message"
+            "type": "string"
           },
           "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "loc",
           "msg",
           "type"
         ],
-        "title": "ValidationError"
+        "type": "object"
       },
       "Visibility": {
-        "type": "string",
         "enum": [
           "ALL",
           "PARENTS",
           "ONLY_ME"
         ],
-        "title": "Visibility",
-        "description": "Who sees a thing (spec \"Who sees what\"); the rules are in visibility.py."
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "Family Inventory API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete_attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete Attachment",
+        "tags": [
+          "attachments"
+        ]
+      },
+      "get": {
+        "operationId": "get_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get File",
+        "tags": [
+          "attachments"
+        ]
+      },
+      "patch": {
+        "operationId": "change_attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change Attachment",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
+    "/api/attachments/{attachment_id}/thumbnail": {
+      "get": {
+        "operationId": "get_thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Thumbnail",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
+    "/api/bin": {
+      "get": {
+        "operationId": "list_bin",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List Bin",
+        "tags": [
+          "bin"
+        ]
+      }
+    },
+    "/api/bin/attachments/{attachment_id}/restore": {
+      "post": {
+        "operationId": "restore_attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Attachment",
+        "tags": [
+          "bin"
+        ]
+      }
+    },
+    "/api/bin/things/{thing_id}/restore": {
+      "post": {
+        "operationId": "restore_thing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Thing",
+        "tags": [
+          "bin"
+        ]
+      }
+    },
+    "/api/budget-links": {
+      "get": {
+        "operationId": "budget_links_of",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "transaction",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "asset",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLinksOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Budget Links Of",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/budget/assets/{asset_id}": {
+      "get": {
+        "operationId": "preview_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Preview Asset",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/budget/things": {
+      "post": {
+        "operationId": "things_from_budget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetThingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetThingsOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Things From Budget",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/budget/transactions/{transaction_id}": {
+      "get": {
+        "operationId": "preview_transaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Preview Transaction",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/config": {
+      "get": {
+        "description": "What the pages need before anyone is logged in (e.g. \"no access\"): where the hub is (to log in), where logging out goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and the language for browsers that speak neither German nor English.",
+        "operationId": "public_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Public Config",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/home": {
+      "get": {
+        "operationId": "home",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Home",
+        "tags": [
+          "things"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/things": {
+      "get": {
+        "operationId": "list_things",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "owner",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "warranty",
+            "schema": {
+              "enum": [
+                "running"
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "budget_transaction",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "budget_asset",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "disposed",
+            "schema": {
+              "default": "false",
+              "enum": [
+                "false",
+                "true",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ThingSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List Things",
+        "tags": [
+          "things"
+        ]
+      },
+      "post": {
+        "operationId": "create_thing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThingOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create Thing",
+        "tags": [
+          "things"
+        ]
+      }
+    },
+    "/api/things/{thing_id}": {
+      "delete": {
+        "operationId": "delete_thing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete Thing",
+        "tags": [
+          "things"
+        ]
+      },
+      "get": {
+        "operationId": "get_thing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Thing",
+        "tags": [
+          "things"
+        ]
+      },
+      "patch": {
+        "operationId": "update_thing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThingPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update Thing",
+        "tags": [
+          "things"
+        ]
+      }
+    },
+    "/api/things/{thing_id}/attachments": {
+      "post": {
+        "operationId": "add_attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_attachment_api_things__thing_id__attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add Attachment",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
+    "/api/things/{thing_id}/budget-link": {
+      "get": {
+        "operationId": "budget_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Budget Link",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/things/{thing_id}/dispose": {
+      "post": {
+        "operationId": "dispose_thing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisposeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Dispose Thing",
+        "tags": [
+          "things"
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "description": "The people the hub lists for the inventory, for the owner picker: the hub's current state, not the one of up to a minute ago.",
+        "operationId": "list_users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
       }
     }
   }

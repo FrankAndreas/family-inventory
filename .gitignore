@@ -1,9 +1,8 @@
 .superpowers/
+# Left in older checkouts by the former Python backend
 venv/
 __pycache__/
 .pytest_cache/
-.mypy_cache/
-.coverage
 # The database and files, wherever the backend runs (root data/ in Docker, backend/data/ for scripts/dev-backend.sh)
 data/
 *.db

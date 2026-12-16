@@ -23,13 +23,13 @@ jobs:
       matrix:
         include:
           # Registry paths must be lowercase; change these if the repository moves
+          # The second name is the one the Go backend had next to the Python one: kept until no compose file names it any more
           - component: backend
-            image: ghcr.io/frankandreas/family-inventory/backend
+            image: |
+              ghcr.io/frankandreas/family-inventory/backend
+              ghcr.io/frankandreas/family-inventory/backend-go
           - component: frontend
             image: ghcr.io/frankandreas/family-inventory/frontend
-          # The Go backend, next to the Python one for now (README_DOCKER.md, "Trying the Go backend")
-          - component: backend-go
-            image: ghcr.io/frankandreas/family-inventory/backend-go
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4

@@ -171,66 +171,89 @@ sudo docker-compose up -d backend frontend
 
 Re-enable the task once a fixed version is published.
 
-## Trying the Go backend
+`backend:previous` is what ran before the last update that brought a new image. Right after the change to the Go backend
+that is not the image these steps expect: see the next section.
 
-A drop-in replacement of the backend, written in Go, is published next to the Python one: same API, same database and
-files, same settings, a fraction of the memory (measured on a laptop: 9 MiB idle and 20 MiB after uploads, instead of 76
-and 120). Trying it means swapping two lines of `compose.yaml`; going back means swapping them back. Nothing is converted:
-both versions use the same database and the same files, so what was added under one is there under the other.
+## Changing to the Go backend
 
-1. **Make the new package public** (once; GitHub creates it private): on GitHub, **Packages →
-   family-inventory/backend-go → Package settings → Change visibility → Public**. Otherwise the NAS can't pull it (or
-   log in to the registry as under [Automatic updates](#automatic-updates)).
-2. **Copy the current `nas-update.sh` first, and run it once**, still with Python. The older script can't back up the
-   database through the Go backend. From your computer, `scripts/deploy-nas.sh` does both; by hand, copy
-   `scripts/nas-update.sh` into `/volume1/docker/inventory` and run
-   ```bash
-   sudo chmod +x /volume1/docker/inventory/nas-update.sh
-   sudo /volume1/docker/inventory/nas-update.sh     # must end with "Up to date" or "Update complete"
-   ```
-   This also makes sure that the current Python version has opened the database once and brought it to the version the
-   Go backend needs (`0002`). Go doesn't update an older database: it refuses to start, and changes nothing.
-3. **Swap the two lines** in `/volume1/docker/inventory/compose.yaml`, both in the `backend` service. The image:
+The backend used to be written in Python; `backend:latest` is now the one in Go. It uses the same database, files and
+settings. An installation made with today's `docker-compose.yml` needs nothing from this section.
+
+### Coming from the trial (`backend-go`)
+
+1. In `/volume1/docker/inventory/compose.yaml`, change the `backend` service's image line. Everything else stays, the
+   healthcheck too:
    ```yaml
-       image: ghcr.io/frankandreas/family-inventory/backend-go:latest
+       image: ghcr.io/frankandreas/family-inventory/backend:latest
    ```
-   and, under `healthcheck`, the test:
+2. Install it. Without `--force` the script says "Up to date" and the old name goes on running:
+   ```bash
+   sudo /volume1/docker/inventory/nas-update.sh --force     # should end with "Update complete, backend healthy"
+   sudo docker ps --filter name=inventory-backend           # the image is now .../backend:latest
+   ```
+
+For now both names get the same image. `backend-go` will stop being published.
+
+**Going back** before the next update: this change leaves no new `:previous`. If there is a `backend:previous`, it is the
+Python image from before the trial, so **don't use it** with the steps above. The image that ran before the change is
+still there as `backend-go:latest`: put the old image line back and start it without the script, which would fetch the
+newest image first. The database stays as it is.
+
+```bash
+sudo docker-compose up -d backend && sudo docker-compose restart frontend
+```
+
+From the next update on, `backend:previous` is the Go backend before it, and "Rolling back an update" works as written.
+
+### Coming from the Python backend
+
+Do this **before the next update**: disable the scheduled task, and enable it again at the end.
+
+1. In `/volume1/docker/inventory/compose.yaml`, swap the test under the backend's `healthcheck`. The image line stays:
    ```yaml
          test: [ "CMD", "inventory", "healthcheck" ]
    ```
-   If the list under `environment` doesn't have it yet, add the Go backend's soft memory cap as well (Python ignores
-   it, so it can stay when you go back):
+   If the list under `environment` doesn't have it yet, add the soft memory cap:
    ```yaml
          - GOMEMLIMIT=64MiB
    ```
-4. **Install it.** `--force`, because an edited `compose.yaml` alone is no new image to the script. It backs up the
-   database first, and changes nothing if that fails:
+2. Copy the current `scripts/nas-update.sh` into the folder and run it; `scripts/deploy-nas.sh` does both. It backs up the
+   database through the Python backend that is still running, then installs the Go one:
    ```bash
-   sudo /volume1/docker/inventory/nas-update.sh --force     # should end with "Update complete, backend healthy"
-   sudo docker ps --filter name=inventory-backend           # the image is now .../backend-go:latest
+   sudo chmod +x /volume1/docker/inventory/nas-update.sh
+   sudo /volume1/docker/inventory/nas-update.sh     # should end with "Update complete, backend healthy"
    ```
 
-From then on the nightly update keeps the Go backend up to date as it did the Python one.
+What happens otherwise:
 
-**Going back to Python:** put the two lines back as they were,
+- **The healthcheck line is still Python's:** the Go backend is installed and the app works, but Docker counts the container
+  as unhealthy, because there is no Python in it. The script waits five minutes and ends with "FAILED: backend not healthy
+  after 300s", and every night after that with "FAILED: up to date, but the backend is not healthy". Nothing is lost: swap
+  the line and run `nas-update.sh --force`.
+- **The script is older than the Go backend:** it makes its backup with the container's Python. This one update still works if
+  the Python backend is running; every later one ends with "FAILED: database backup failed, not updating" and installs
+  nothing. Copy the current script.
+- **The database is older than version `0002`** (Python updated it at its start, so only if the app wasn't updated for
+  long): the Go backend doesn't start and changes nothing; `sudo docker logs inventory-backend` says "the database is at
+  version "0001", this backend needs 0002". Run the last Python version once (next paragraph): it updates the database.
+  Then start again with step 1.
+
+**Going back to Python:** the last Python images keep names of their own. Put both lines in place,
 
 ```yaml
-    image: ghcr.io/frankandreas/family-inventory/backend:latest
+    image: ghcr.io/frankandreas/family-inventory/backend:sha-9f96093
 ```
 ```yaml
       test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]
 ```
 
-and run the same command, `sudo /volume1/docker/inventory/nas-update.sh --force`. Keep the database as it is: nothing has
-to be restored. This works as well if the Go backend doesn't start: the script then ends with "FAILED: backend not
-healthy" after five minutes, and `sudo docker logs inventory-backend` says why.
+and run `sudo /volume1/docker/inventory/nas-update.sh --force`. Keep the database as it is, nothing has to be restored. The
+nightly update then leaves the backend alone, as that image never changes. Right after the first Go update
+`backend:previous` is the Python image as well, but "Rolling back an update" alone isn't enough: without Python's
+healthcheck line the container counts as unhealthy.
 
-What you may notice with Go:
+### What is different with Go
 
-- Transparent parts of a picture become white; Python makes them black.
-- A photo with damaged camera data is stored; Python fails on it.
+- Transparent parts of a picture become white; Python made them black.
+- A photo with damaged camera data is stored; Python failed on it.
 - A change in the family hub (a name, a language) may show one page load later: nobody waits for the hub's routine check.
-
-"Rolling back an update" above works the same while Go is in use, with `backend-go` instead of `backend` in the image
-names of step 1 (the container is still called `inventory-backend`), but only once an update of the Go backend has been
-installed: before that there is no `backend-go:previous`. Until then, go back to Python instead.

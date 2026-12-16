@@ -175,10 +175,11 @@ backend_sh() {
 }
 
 # Back up the database first: a new version may change it when it starts.
-# Writes the backup to stdout, using SQLite's online-backup API (a consistent
-# copy even while the backend is writing). The Go backend (README_DOCKER.md,
-# "Trying the Go backend") has no Python: its own "inventory backup -" does the
-# same. The container's sh looks which of the two it has (both have sh).
+# Writes the backup to stdout, using the backend's own backup command (a consistent
+# copy even while the backend is writing). An installation that still runs the
+# former Python backend, or went back to it (README_DOCKER.md, "Coming from the
+# Python backend"), has no such command in its container: there its Python makes
+# the same copy. The container's sh looks which of the two it has.
 backup_sqlite() {
     # shellcheck disable=SC2016  # $0 (the Python code) is expanded by the container's sh
     backend_sh 'if command -v inventory >/dev/null 2>&1; then exec inventory backup -; else exec python -c "$0"; fi' '
@@ -197,9 +198,9 @@ os.unlink(tmp.name)
 '
 }
 
-# True if the file is a whole backup of a database with content: the Go backend
-# makes a valid copy of an empty file, too. Both backends' databases have the
-# table alembic_version. Says on stderr what is wrong
+# True if the file is a whole backup of a database with content: the backup command
+# makes a valid copy of an empty file, too. An inventory database has the table
+# alembic_version. Says on stderr what is wrong
 backup_is_good() {
     gzip -t "$1" || { echo "The backup is not a whole gzip file" >&2; return 1; }
     [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \

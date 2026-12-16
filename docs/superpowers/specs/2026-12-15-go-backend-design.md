@@ -2,6 +2,17 @@
 
 Date: 2026-12-15. Status: approved (2026-12-15).
 
+> **Outcome (2026-12-16):** Go replaced Python. The Go backend runs on the NAS since 2026-12-16, and Andreas decided
+> the same day to delete Python, its tests and the trial tools (last commit with them: `81d09fa`); `backend-go/` is now
+> `backend/`. Memory of its own (`RssAnon + VmSwap`), measured on a laptop, not on the NAS: 8.7 MiB idle and 19.5 MiB
+> after a session with uploads, instead of Python's 75.8 and 119.7.
+>
+> Other than planned:
+> - The image is published under both names, `backend` and `backend-go`, until the NAS uses the plain one.
+> - `nas-update.sh` can still back up through a running Python container, for installations that come from Python.
+> - `scripts/dev-backend.sh` stays, for the Go backend.
+> - The migration runner is still to come, with the first schema change (`0003`).
+
 Follows the family survey's move (family-survey `docs/superpowers/specs/2026-12-14-go-backend-design.md`, "the survey
 design" below). What that one settled and this one doesn't mention applies here too.
 
