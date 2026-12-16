@@ -67,22 +67,11 @@ func Write(api huma.API, ctx huma.Context, err error) {
 	_ = api.Marshal(ctx.BodyWriter(), "application/json", e)
 }
 
-// valueErrorPrefix is how Pydantic words a validator's ValueError: "Value error, <message>". The pages read the
-// message as the error's code.
-const valueErrorPrefix = "Value error, "
-
 // How Huma words a missing property (validation.MsgExpectedRequiredProperty)
 const (
 	missingPrefix = "expected required property "
 	missingSuffix = " to be present"
 )
-
-// ValueError is a request validation failure with a code of the app's own, worded as Pydantic words a
-// ValueError("<code>") in a validator. For a Huma resolver (huma.ResolverWithPath): location is the field's place,
-// e.g. prefix.With("participants") (the resolver's prefix).
-func ValueError(location string, code string) error {
-	return &huma.ErrorDetail{Message: valueErrorPrefix + code, Location: location}
-}
 
 // ValidationItem is one entry of a 422's detail list, as FastAPI answers it, but never with the value that was sent.
 type ValidationItem struct {
@@ -141,10 +130,7 @@ func newError(status int, msg string, errs ...error) huma.StatusError {
 			d := detailer.ErrorDetail()
 			item.Msg, item.Loc = d.Message, location(d.Location)
 		}
-		switch {
-		case strings.HasPrefix(item.Msg, valueErrorPrefix):
-			item.Type = "value_error"
-		case strings.HasPrefix(item.Msg, missingPrefix) && strings.HasSuffix(item.Msg, missingSuffix):
+		if strings.HasPrefix(item.Msg, missingPrefix) && strings.HasSuffix(item.Msg, missingSuffix) {
 			// Huma reports the object, and names the property in the text; FastAPI locates the property
 			name := strings.TrimSuffix(strings.TrimPrefix(item.Msg, missingPrefix), missingSuffix)
 			item.Type, item.Loc, item.Msg = "missing", append(item.Loc, name), "Field required"

@@ -1,6 +1,11 @@
 package ids
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
+)
 
 func TestParseTakesOnlyTheSpellingHandedOut(t *testing.T) {
 	id := New()
@@ -17,8 +22,14 @@ func TestParseTakesOnlyTheSpellingHandedOut(t *testing.T) {
 		// Version 1, and the wrong variant: Python's UUID(version=4) rewrites those bits, so the spelling differs
 		"0b9c3c1e-6d1a-1c55-9a43-6f1f2a3b4c5d", "0b9c3c1e-6d1a-4c55-ca43-6f1f2a3b4c5d",
 	} {
-		if _, err := Parse(bad); err == nil {
+		_, err := Parse(bad)
+		if err == nil {
 			t.Errorf("%q was taken", bad)
+		}
+		// A plain error: ids knows no HTTP status, the caller decides what a bad id means
+		var statusErr huma.StatusError
+		if errors.As(err, &statusErr) {
+			t.Errorf("%q: error carries a status: %v", bad, err)
 		}
 	}
 }
