@@ -1,13 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
-import { HUB_OUTBOX, PYTHON as python } from './tests/helpers';
+import { HUB_OUTBOX } from './tests/helpers';
 
 // The tests start their own family hub (from a family-hub checkout: logins and people, Admin PIN 1111), backend
 // (fresh SQLite database and files) and frontend on ports of their own, so a dev server on 8000/5173 and its data are
-// never touched. E2E_PYTHON: the Python with the backend's packages. HUB_DIR: a family-hub checkout (default: next to
-// this repo); HUB_PYTHON: the Python with the hub's packages (default: E2E_PYTHON).
-// E2E_BACKEND=go tests the Go backend (backend-go/) instead of the Python one: its runtime image (E2E_GO_IMAGE, built
-// from backend-go/Dockerfile unless given) runs on the host network, as the host user, with the data folder mounted.
+// never touched. HUB_DIR: a family-hub checkout (default: next to this repo); HUB_PYTHON: the Python with the hub's
+// packages (default: python3). The backend's runtime image (E2E_IMAGE, built from backend/Dockerfile unless given) runs
+// on the host network, as the host user, with the data folder mounted.
 export const BACKEND = 'http://localhost:8101';
 export const FRONTEND = 'http://localhost:3101';
 export const HUB = 'http://localhost:8131';
@@ -16,7 +15,9 @@ export const BUDGET = 'http://localhost:8141';
 const data = path.resolve(__dirname, '.tmp', 'data');
 const hubData = path.resolve(__dirname, '.tmp', 'hub');
 const hubDir = path.resolve(process.env.HUB_DIR ?? path.join(__dirname, '..', '..', 'family-hub'));
-const hubPython = process.env.HUB_PYTHON ? path.resolve(process.env.HUB_PYTHON) : python;
+// A path is made absolute (Python warns about relative ones with "..")
+const configured = process.env.HUB_PYTHON || 'python3';
+const hubPython = configured.includes('/') ? path.resolve(configured) : configured;
 const backendEnv: Record<string, string> = {
     DATABASE_URL: `sqlite:///${data}/e2e.db`,
     DATA_DIR: data,
@@ -27,31 +28,23 @@ const backendEnv: Record<string, string> = {
     BUDGET_PUBLIC_URL: BUDGET,
     DEFAULT_LANGUAGE: 'en',
 };
-const goContainer = 'inventory-e2e-backend-go';
-const goImage = process.env.E2E_GO_IMAGE || 'family-inventory-backend-go:e2e';
-const goSource = path.resolve(__dirname, '..', 'backend-go');
-const goBuild = process.env.E2E_GO_IMAGE ? '' : `docker build -q -t ${goImage} "${goSource}" >/dev/null && `;
-const chosen = process.env.E2E_BACKEND || 'python';
-if (!['python', 'go'].includes(chosen)) throw new Error(`E2E_BACKEND is "${chosen}", not python or go`);
-const backend = chosen === 'go'
-    ? {
-        // exec: Playwright's SIGTERM reaches docker run, which stops the container (--rm removes it); a container
-        // left over from an aborted run is removed first
-        command: `docker rm -f ${goContainer} >/dev/null 2>&1; rm -rf "${data}" && mkdir -p "${data}" && ${goBuild}`
-            + `exec docker run --rm --name ${goContainer} --network host --user "$(id -u):$(id -g)" `
-            + `-v "${data}:${data}" `
-            + Object.keys(backendEnv).map(name => `-e ${name} `).join('')
-            + `${goImage} serve --port 8101`,
-        cwd: __dirname,
-        gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
-        // A first build of the image takes minutes
-        timeout: process.env.E2E_GO_IMAGE ? 60_000 : 600_000,
-    }
-    : {
-        command: `rm -rf "${data}" && mkdir -p "${data}" && "${python}" -m uvicorn app.main:app --port 8101`,
-        cwd: path.resolve(__dirname, '..', 'backend'),
-        timeout: 60_000,
-    };
+const container = 'inventory-e2e-backend';
+const image = process.env.E2E_IMAGE || 'family-inventory-backend:e2e';
+const source = path.resolve(__dirname, '..', 'backend');
+const build = process.env.E2E_IMAGE ? '' : `docker build -q -t ${image} "${source}" >/dev/null && `;
+const backend = {
+    // exec: Playwright's SIGTERM reaches docker run, which stops the container (--rm removes it); a container
+    // left over from an aborted run is removed first
+    command: `docker rm -f ${container} >/dev/null 2>&1; rm -rf "${data}" && mkdir -p "${data}" && ${build}`
+        + `exec docker run --rm --name ${container} --network host --user "$(id -u):$(id -g)" `
+        + `-v "${data}:${data}" `
+        + Object.keys(backendEnv).map(name => `-e ${name} `).join('')
+        + `${image} serve --port 8101`,
+    cwd: __dirname,
+    gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
+    // A first build of the image takes minutes
+    timeout: process.env.E2E_IMAGE ? 60_000 : 600_000,
+};
 
 export default defineConfig({
     testDir: './tests',

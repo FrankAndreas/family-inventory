@@ -6,15 +6,11 @@
 # runs as root. The ./data folder must exist and belong to that user before the
 # first start.
 #
-# To try your local changes instead: docker compose up -d --build (always builds
-# the Python backend, so only with the two lines marked "Python" as they are)
+# To try your local changes instead: docker compose up -d --build
 
 services:
   backend:
-    # Trying the Go backend (README_DOCKER.md, "Trying the Go backend"): put these in place of the two lines marked "Python"
-    #   image: ghcr.io/frankandreas/family-inventory/backend-go:latest
-    #   test: [ "CMD", "inventory", "healthcheck" ]
-    image: ghcr.io/frankandreas/family-inventory/backend:latest   # Python
+    image: ghcr.io/frankandreas/family-inventory/backend:latest
     build: ./backend
     container_name: inventory-backend
     user: "${PUID:-999}:${PGID:-999}"
@@ -34,11 +30,11 @@ services:
       # de or en: language of people the hub has no language for
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-de}
       - TZ=${TZ:-Europe/Zurich}
-      # A soft memory cap for the Go backend (the Python one ignores it)
+      # A soft memory cap (Go's garbage collector works harder near it)
       - GOMEMLIMIT=64MiB
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]   # Python
+      test: [ "CMD", "inventory", "healthcheck" ]
       interval: 30s
       timeout: 10s
       retries: 3

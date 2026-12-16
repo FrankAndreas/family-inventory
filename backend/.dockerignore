@@ -1,8 +1,5 @@
-__pycache__/
-*.py[cod]
-data/
-*.db
-.env
-.pytest_cache/
-.mypy_cache/
+dev.Dockerfile
 Dockerfile
+.dockerignore
+*.db
+data/

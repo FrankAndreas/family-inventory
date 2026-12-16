@@ -5,49 +5,34 @@ on:
   workflow_call:
 
 jobs:
+  # Vet and tests run in the dev image, the same one scripts/go-dev.sh builds locally
+  # (built with the GitHub Actions cache: a cold build takes about 15 minutes)
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-          cache: 'pip'
-      - run: pip install -r backend/requirements.txt -r tests/requirements.txt
-      # The tests run the API in-process against a temporary SQLite database (see tests/conftest.py)
-      - run: pytest
-
-  # The Go backend (backend-go/): vet and tests run in the dev image, the same one scripts/go-dev.sh builds locally
-  # (built with the GitHub Actions cache: a cold build takes about 15 minutes)
-  backend-go:
-    name: Go backend tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Every Python test has a Go counterpart or a reasoned exception (backend-go/parity-exceptions.txt)
-      - run: scripts/test-parity.sh
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
-          context: backend-go
-          file: backend-go/dev.Dockerfile
+          context: backend
+          file: backend/dev.Dockerfile
           tags: family-inventory-go-dev
           load: true
           cache-from: type=gha,scope=go-dev
           cache-to: type=gha,mode=max,scope=go-dev
       - run: |
-          docker run --rm -v "$PWD":/src -w /src/backend-go \
+          docker run --rm -v "$PWD":/src -w /src/backend \
             -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
             family-inventory-go-dev sh -c 'go vet ./... && go test ./...'
       # The generated query code is committed: it must be what sqlc (the version the dev image pins) makes of the
       # queries now. Untracked files count as a difference too
       - run: |
-          docker run --rm -v "$PWD":/src -w /src/backend-go \
+          docker run --rm -v "$PWD":/src -w /src/backend \
             -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
             family-inventory-go-dev sqlc generate
-          git add --intent-to-add backend-go/internal/db/q
-          git diff --exit-code -- backend-go/internal/db/q
+          git add --intent-to-add backend/internal/db/q
+          git diff --exit-code -- backend/internal/db/q
 
   frontend:
     name: Frontend lint, type-check and build
@@ -68,15 +53,10 @@ jobs:
       - run: npm run build
 
   # Browser tests: Playwright starts the family hub (the logins, from a family-hub checkout), the backend (fresh SQLite
-  # database) and the frontend itself (e2e/). Against both backends until the Python one is removed: the Go one runs
-  # from its runtime image (E2E_BACKEND=go, see e2e/playwright.config.ts). The Python run keeps the job's old name
+  # database) and the frontend itself (e2e/); the backend runs from its runtime image
   e2e:
-    name: Browser tests${{ matrix.backend == 'go' && ' (Go backend)' || '' }}
+    name: Browser tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        backend: [python, go]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -87,11 +67,7 @@ jobs:
         with:
           python-version: '3.14'
           cache: 'pip'
-      - if: matrix.backend == 'python'
-        run: pip install -r backend/requirements.txt
       - run: |
-          # The hub in an environment of its own: its pinned versions (e.g. SQLAlchemy) never clash with the
-          # app's, so Dependabot can update either side alone
           python -m venv "$RUNNER_TEMP/hub-venv"
           "$RUNNER_TEMP/hub-venv/bin/pip" install -r family-hub/backend/requirements.txt
       - uses: actions/setup-node@v7
@@ -110,24 +86,21 @@ jobs:
           cd frontend && npm ci
           cd ../e2e && npm ci
           npx playwright install --only-shell chromium
-      - if: matrix.backend == 'go'
-        uses: docker/setup-buildx-action@v4
-      - if: matrix.backend == 'go'
-        uses: docker/build-push-action@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
-          context: backend-go
-          tags: family-inventory-backend-go:e2e
+          context: backend
+          tags: family-inventory-backend:e2e
           load: true
-          cache-from: type=gha,scope=backend-go
-          cache-to: type=gha,mode=max,scope=backend-go
-      - run: cd e2e && E2E_PYTHON=python HUB_PYTHON="$RUNNER_TEMP/hub-venv/bin/python" HUB_DIR="$GITHUB_WORKSPACE/family-hub" npm test
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - run: cd e2e && HUB_PYTHON="$RUNNER_TEMP/hub-venv/bin/python" HUB_DIR="$GITHUB_WORKSPACE/family-hub" npm test
         env:
-          E2E_BACKEND: ${{ matrix.backend }}
-          E2E_GO_IMAGE: ${{ matrix.backend == 'go' && 'family-inventory-backend-go:e2e' || '' }}
+          E2E_IMAGE: family-inventory-backend:e2e
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.backend }}
+          name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
 

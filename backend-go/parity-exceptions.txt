@@ -1,3 +1,0 @@
-# Python tests without a Go counterpart, each with its reason (scripts/test-parity.sh): <test>  <reason>
-tests/test_migrations.py::test_migration_matches_models  It compares the migrations with the ORM models; Go has no models, its queries are checked against the schema by sqlc.
-tests/test_migrations.py::test_budget_columns_keep_plan_one_rows  It upgrades from Alembic's 0001; Go starts at 0002 and refuses older databases (TestSetupRefusesOtherVersions).

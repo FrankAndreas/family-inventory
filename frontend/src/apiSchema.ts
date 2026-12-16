@@ -4,154 +4,6 @@
  */
 
 export interface paths {
-    "/api/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Public Config
-         * @description What the pages need before anyone is logged in (e.g. "no access"): where the hub is (to log in), where logging
-         *     out goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and
-         *     the language for browsers that speak neither German nor English.
-         */
-        get: operations["public_config_api_config_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Me */
-        get: operations["me_api_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Users
-         * @description The people the hub lists for the inventory, for the owner picker: the hub's current state, not the one of up to
-         *     a minute ago.
-         */
-        get: operations["list_users_api_users_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/things": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Things */
-        get: operations["list_things_api_things_get"];
-        put?: never;
-        /** Create Thing */
-        post: operations["create_thing_api_things_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/things/{thing_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Thing */
-        get: operations["get_thing_api_things__thing_id__get"];
-        put?: never;
-        post?: never;
-        /** Delete Thing */
-        delete: operations["delete_thing_api_things__thing_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Thing */
-        patch: operations["update_thing_api_things__thing_id__patch"];
-        trace?: never;
-    };
-    "/api/things/{thing_id}/dispose": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Dispose Thing */
-        post: operations["dispose_thing_api_things__thing_id__dispose_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/home": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Home */
-        get: operations["home_api_home_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/things/{thing_id}/attachments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add Attachment */
-        post: operations["add_attachment_api_things__thing_id__attachments_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/attachments/{attachment_id}": {
         parameters: {
             query?: never;
@@ -160,15 +12,15 @@ export interface paths {
             cookie?: never;
         };
         /** Get File */
-        get: operations["get_file_api_attachments__attachment_id__get"];
+        get: operations["get_file"];
         put?: never;
         post?: never;
         /** Delete Attachment */
-        delete: operations["delete_attachment_api_attachments__attachment_id__delete"];
+        delete: operations["delete_attachment"];
         options?: never;
         head?: never;
         /** Change Attachment */
-        patch: operations["change_attachment_api_attachments__attachment_id__patch"];
+        patch: operations["change_attachment"];
         trace?: never;
     };
     "/api/attachments/{attachment_id}/thumbnail": {
@@ -179,7 +31,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Thumbnail */
-        get: operations["get_thumbnail_api_attachments__attachment_id__thumbnail_get"];
+        get: operations["get_thumbnail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -196,26 +48,9 @@ export interface paths {
             cookie?: never;
         };
         /** List Bin */
-        get: operations["list_bin_api_bin_get"];
+        get: operations["list_bin"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bin/things/{thing_id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restore Thing */
-        post: operations["restore_thing_api_bin_things__thing_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -232,7 +67,24 @@ export interface paths {
         get?: never;
         put?: never;
         /** Restore Attachment */
-        post: operations["restore_attachment_api_bin_attachments__attachment_id__restore_post"];
+        post: operations["restore_attachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bin/things/{thing_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Thing */
+        post: operations["restore_thing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -247,24 +99,7 @@ export interface paths {
             cookie?: never;
         };
         /** Budget Links Of */
-        get: operations["budget_links_of_api_budget_links_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/budget/transactions/{transaction_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview Transaction */
-        get: operations["preview_transaction_api_budget_transactions__transaction_id__get"];
+        get: operations["budget_links_of"];
         put?: never;
         post?: never;
         delete?: never;
@@ -281,7 +116,7 @@ export interface paths {
             cookie?: never;
         };
         /** Preview Asset */
-        get: operations["preview_asset_api_budget_assets__asset_id__get"];
+        get: operations["preview_asset"];
         put?: never;
         post?: never;
         delete?: never;
@@ -300,7 +135,132 @@ export interface paths {
         get?: never;
         put?: never;
         /** Things From Budget */
-        post: operations["things_from_budget_api_budget_things_post"];
+        post: operations["things_from_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budget/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Transaction */
+        get: operations["preview_transaction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Config
+         * @description What the pages need before anyone is logged in (e.g. "no access"): where the hub is (to log in), where logging out goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and the language for browsers that speak neither German nor English.
+         */
+        get: operations["public_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home */
+        get: operations["home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/things": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Things */
+        get: operations["list_things"];
+        put?: never;
+        /** Create Thing */
+        post: operations["create_thing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/things/{thing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Thing */
+        get: operations["get_thing"];
+        put?: never;
+        post?: never;
+        /** Delete Thing */
+        delete: operations["delete_thing"];
+        options?: never;
+        head?: never;
+        /** Update Thing */
+        patch: operations["update_thing"];
+        trace?: never;
+    };
+    "/api/things/{thing_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Attachment */
+        post: operations["add_attachment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -315,7 +275,44 @@ export interface paths {
             cookie?: never;
         };
         /** Budget Link */
-        get: operations["budget_link_api_things__thing_id__budget_link_get"];
+        get: operations["budget_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/things/{thing_id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dispose Thing */
+        post: operations["dispose_thing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description The people the hub lists for the inventory, for the owner picker: the hub's current state, not the one of up to a minute ago.
+         */
+        get: operations["list_users"];
         put?: never;
         post?: never;
         delete?: never;
@@ -331,8 +328,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
-        get: operations["health_health_get"];
+        get: operations["health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -345,531 +341,306 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * AttachmentKind
-         * @enum {string}
-         */
+        /** @enum {string} */
         AttachmentKind: "PHOTO" | "MANUAL" | "RECEIPT" | "WARRANTY" | "OTHER";
-        /** AttachmentOut */
         AttachmentOut: {
-            /** Id */
+            content_type: string;
+            /** Format: date-time */
+            created_at: string;
+            filename: string;
+            has_thumbnail: boolean;
             id: string;
             kind: components["schemas"]["AttachmentKind"];
-            /** Filename */
-            filename: string;
-            /** Content Type */
-            content_type: string;
-            /** Size */
+            /** Format: int64 */
             size: number;
-            /** Has Thumbnail */
-            has_thumbnail: boolean;
-            /** Uploaded By */
+            /** Format: int64 */
             uploaded_by: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
-        /** AttachmentPatch */
         AttachmentPatch: {
             kind: components["schemas"]["AttachmentKind"];
         };
-        /** BinAttachment */
         BinAttachment: {
-            /** Id */
-            id: string;
-            kind: components["schemas"]["AttachmentKind"];
-            /** Filename */
-            filename: string;
-            /** Content Type */
             content_type: string;
-            /** Size */
-            size: number;
-            /** Has Thumbnail */
-            has_thumbnail: boolean;
-            /** Uploaded By */
-            uploaded_by: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
+            /** Format: date-time */
             created_at: string;
-            /** Thing Id */
-            thing_id: string;
-            /** Thing Name */
-            thing_name: string;
-            /**
-             * Deleted At
-             * Format: date-time
-             */
+            /** Format: date-time */
             deleted_at: string;
-            /**
-             * Purge On
-             * Format: date-time
-             */
-            purge_on: string;
-        };
-        /** BinOut */
-        BinOut: {
-            /** Things */
-            things: components["schemas"]["BinThing"][];
-            /** Attachments */
-            attachments: components["schemas"]["BinAttachment"][];
-        };
-        /** BinThing */
-        BinThing: {
-            /** Id */
+            filename: string;
+            has_thumbnail: boolean;
             id: string;
-            /** Name */
-            name: string;
-            /** Manufacturer */
-            manufacturer: string | null;
-            /** Model */
-            model: string | null;
-            /** Owner Id */
-            owner_id: number | null;
-            /** Owner Name */
-            owner_name: string | null;
-            visibility: components["schemas"]["Visibility"];
-            /** Warranty Until */
-            warranty_until: string | null;
-            /** Disposed On */
-            disposed_on: string | null;
-            /** Cover Id */
-            cover_id: string | null;
-            /**
-             * Deleted At
-             * Format: date-time
-             */
-            deleted_at: string;
-            /**
-             * Purge On
-             * Format: date-time
-             */
-            purge_on: string;
-        };
-        /** Body_add_attachment_api_things__thing_id__attachments_post */
-        Body_add_attachment_api_things__thing_id__attachments_post: {
             kind: components["schemas"]["AttachmentKind"];
-            /** File */
-            file: string;
+            /** Format: date-time */
+            purge_on: string;
+            /** Format: int64 */
+            size: number;
+            thing_id: string;
+            thing_name: string;
+            /** Format: int64 */
+            uploaded_by: number;
         };
-        /**
-         * BudgetLinkOut
-         * @description Where a thing's booking is in the budget (the browser's address).
-         */
+        BinOut: {
+            attachments: components["schemas"]["BinAttachment"][];
+            things: components["schemas"]["BinThing"][];
+        };
+        BinThing: {
+            cover_id: string | null;
+            /** Format: date-time */
+            deleted_at: string;
+            /** Format: date */
+            disposed_on: string | null;
+            id: string;
+            manufacturer: string | null;
+            model: string | null;
+            name: string;
+            /** Format: int64 */
+            owner_id: number | null;
+            owner_name: string | null;
+            /** Format: date-time */
+            purge_on: string;
+            visibility: components["schemas"]["Visibility"];
+            /** Format: date */
+            warranty_until: string | null;
+        };
+        Body_add_attachment_api_things__thing_id__attachments_post: {
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["AttachmentKind"];
+        };
         BudgetLinkOut: {
-            /** Url */
             url: string;
         };
-        /** BudgetLinkThing */
         BudgetLinkThing: {
-            /** Id */
             id: string;
-            /** Name */
             name: string;
         };
-        /**
-         * BudgetLinksOut
-         * @description The things a booking became, as far as the viewer sees them; the others are only counted.
-         */
         BudgetLinksOut: {
-            /** Visible */
-            visible: components["schemas"]["BudgetLinkThing"][];
-            /** Hidden */
+            /** Format: int64 */
             hidden: number;
+            visible: components["schemas"]["BudgetLinkThing"][];
         };
-        /**
-         * BudgetPreview
-         * @description A booking or an investment of the budget, as the page offers it for new things.
-         */
         BudgetPreview: {
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "transaction" | "asset";
-            /** Id */
-            id: string;
-            /** Transaction Id */
-            transaction_id: string | null;
-            /** Asset Id */
-            asset_id: string | null;
-            /** Date */
-            date: string | null;
-            /** Text */
-            text: string;
-            /** Amount Cents */
+            /** Format: int64 */
             amount_cents: number | null;
-            /** Suggested Owner Id */
-            suggested_owner_id: number | null;
-            /** Items */
+            asset_id: string | null;
+            /** Format: date */
+            date: string | null;
+            id: string;
             items: components["schemas"]["BudgetPreviewItem"][];
-            /** Receipts */
-            receipts: components["schemas"]["BudgetReceipt"][];
             links: components["schemas"]["BudgetLinksOut"];
-        };
-        /**
-         * BudgetPreviewItem
-         * @description A line of the booking's receipt.
-         */
-        BudgetPreviewItem: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Amount Cents */
-            amount_cents: number;
-            /** Suggested Owner Id */
+            receipts: components["schemas"]["BudgetReceipt"][];
+            /** @enum {string} */
+            source: "transaction" | "asset";
+            /** Format: int64 */
             suggested_owner_id: number | null;
-            /** Pickable */
-            pickable: boolean;
+            text: string;
+            transaction_id: string | null;
         };
-        /** BudgetReceipt */
-        BudgetReceipt: {
-            /** Id */
+        BudgetPreviewItem: {
+            /** Format: int64 */
+            amount_cents: number;
             id: string;
-            /** Filename */
-            filename: string;
-            /** Content Type */
-            content_type: string;
-            /** Copied */
-            copied: boolean;
-        };
-        /** BudgetThingIn */
-        BudgetThingIn: {
-            /** Name */
             name: string;
-            /** Manufacturer */
-            manufacturer?: string | null;
-            /** Model */
-            model?: string | null;
-            /** Shop */
-            shop?: string | null;
-            /** Location */
+            pickable: boolean;
+            /** Format: int64 */
+            suggested_owner_id: number | null;
+        };
+        BudgetReceipt: {
+            content_type: string;
+            copied: boolean;
+            filename: string;
+            id: string;
+        };
+        BudgetThingIn: {
+            budget_item_id?: string | null;
+            cover_id?: string | null;
+            /** Format: date */
+            disposed_on?: string | null;
+            /** @default [] */
+            fields: components["schemas"]["FieldIn"][];
             location?: string | null;
-            /** Notes */
+            manufacturer?: string | null;
+            model?: string | null;
+            name: string;
             notes?: string | null;
-            /** Owner Id */
+            /** Format: int64 */
             owner_id?: number | null;
+            /** Format: int64 */
+            price_cents?: number | null;
+            /** @default false */
+            price_public: boolean;
+            /** Format: date */
+            purchase_date?: string | null;
+            shop?: string | null;
             /** @default ALL */
             visibility: components["schemas"]["Visibility"];
-            /** Purchase Date */
-            purchase_date?: string | null;
-            /** Price Cents */
-            price_cents?: number | null;
-            /**
-             * Price Public
-             * @default false
-             */
-            price_public: boolean;
-            /** Warranty Until */
+            /** Format: date */
             warranty_until?: string | null;
-            /** Disposed On */
-            disposed_on?: string | null;
-            /** Cover Id */
-            cover_id?: string | null;
-            /**
-             * Fields
-             * @default []
-             */
-            fields: components["schemas"]["FieldIn"][];
-            /** Budget Item Id */
-            budget_item_id?: string | null;
         };
-        /** BudgetThingsIn */
         BudgetThingsIn: {
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "transaction" | "asset";
-            /** Id */
             id: string;
-            /** Things */
+            /** @enum {string} */
+            source: "transaction" | "asset";
             things: components["schemas"]["BudgetThingIn"][];
         };
-        /** BudgetThingsOut */
         BudgetThingsOut: {
-            /** Things */
             things: components["schemas"]["ThingOut"][];
         };
-        /** ConfigOut */
         ConfigOut: {
-            /** Hub Public Url */
-            hub_public_url: string;
-            /** Logout Url */
-            logout_url: string;
-            /**
-             * Default Language
-             * @enum {string}
-             */
+            /** @enum {string} */
             default_language: "de" | "en";
+            hub_public_url: string;
+            logout_url: string;
         };
-        /** DisposeIn */
         DisposeIn: {
-            /**
-             * Disposed On
-             * Format: date
-             */
+            /** Format: date */
             disposed_on: string;
-            /**
-             * Remove Manuals And Photos
-             * @default false
-             */
+            /** @default false */
             remove_manuals_and_photos: boolean;
         };
-        /**
-         * FieldIn
-         * @description A custom field ("Seriennummer": "SN-0042").
-         */
         FieldIn: {
-            /** Label */
             label: string;
-            /** Value */
             value: string;
         };
-        /** FieldOut */
         FieldOut: {
-            /** Label */
             label: string;
-            /** Value */
             value: string;
         };
-        /** HTTPValidationError */
         HTTPValidationError: {
-            /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HomeOut */
         HomeOut: {
-            /** Ending Soon */
             ending_soon: components["schemas"]["ThingSummary"][];
-            /** Recent */
             recent: components["schemas"]["ThingSummary"][];
         };
-        /** MeOut */
         MeOut: {
-            /** Id */
+            /** Format: int64 */
             id: number;
-            /** Name */
-            name: string;
-            role: components["schemas"]["UserRole"];
-            /**
-             * Language
-             * @enum {string}
-             */
+            /** @enum {string} */
             language: "de" | "en";
-            /** Theme */
-            theme: string;
-            /** Outside */
+            name: string;
             outside: boolean;
+            role: components["schemas"]["UserRole"];
+            theme: string;
         };
-        /**
-         * PersonOut
-         * @description What the owner picker needs of a person.
-         */
         PersonOut: {
-            /** Id */
+            /** Format: int64 */
             id: number;
-            /** Name */
             name: string;
             role: components["schemas"]["UserRole"];
         };
-        /**
-         * ThingIn
-         * @description A new thing: a name; everything else may be left out (then Household, visible to all).
-         */
         ThingIn: {
-            /** Name */
-            name: string;
-            /** Manufacturer */
-            manufacturer?: string | null;
-            /** Model */
-            model?: string | null;
-            /** Shop */
-            shop?: string | null;
-            /** Location */
+            cover_id?: string | null;
+            /** Format: date */
+            disposed_on?: string | null;
+            /** @default [] */
+            fields: components["schemas"]["FieldIn"][];
             location?: string | null;
-            /** Notes */
+            manufacturer?: string | null;
+            model?: string | null;
+            name: string;
             notes?: string | null;
-            /** Owner Id */
+            /** Format: int64 */
             owner_id?: number | null;
+            /** Format: int64 */
+            price_cents?: number | null;
+            /** @default false */
+            price_public: boolean;
+            /** Format: date */
+            purchase_date?: string | null;
+            shop?: string | null;
             /** @default ALL */
             visibility: components["schemas"]["Visibility"];
-            /** Purchase Date */
-            purchase_date?: string | null;
-            /** Price Cents */
-            price_cents?: number | null;
-            /**
-             * Price Public
-             * @default false
-             */
-            price_public: boolean;
-            /** Warranty Until */
+            /** Format: date */
             warranty_until?: string | null;
-            /** Disposed On */
-            disposed_on?: string | null;
-            /** Cover Id */
-            cover_id?: string | null;
-            /**
-             * Fields
-             * @default []
-             */
-            fields: components["schemas"]["FieldIn"][];
         };
-        /** ThingOut */
         ThingOut: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Manufacturer */
-            manufacturer: string | null;
-            /** Model */
-            model: string | null;
-            /** Shop */
-            shop: string | null;
-            /** Location */
-            location: string | null;
-            /** Notes */
-            notes: string | null;
-            /** Owner Id */
-            owner_id: number | null;
-            /** Owner Name */
-            owner_name: string | null;
-            /** Owner Removed */
-            owner_removed: boolean;
-            visibility: components["schemas"]["Visibility"];
-            /** Purchase Date */
-            purchase_date: string | null;
-            /** Price Cents */
-            price_cents: number | null;
-            /** Price Entered By */
-            price_entered_by: number | null;
-            /** Price Public */
-            price_public: boolean;
-            /** Price Hidden */
-            price_hidden: boolean;
-            /** Warranty Until */
-            warranty_until: string | null;
-            /** Disposed On */
-            disposed_on: string | null;
-            /** Cover Id */
-            cover_id: string | null;
-            /** Created By */
-            created_by: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Fields */
-            fields: components["schemas"]["FieldOut"][];
-            /** Attachments */
             attachments: components["schemas"]["AttachmentOut"][];
-            /** Receipts Hidden */
-            receipts_hidden: number;
-            /** Budget Linked */
             budget_linked: boolean;
+            cover_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by: number;
+            /** Format: date */
+            disposed_on: string | null;
+            fields: components["schemas"]["FieldOut"][];
+            id: string;
+            location: string | null;
+            manufacturer: string | null;
+            model: string | null;
+            name: string;
+            notes: string | null;
+            /** Format: int64 */
+            owner_id: number | null;
+            owner_name: string | null;
+            owner_removed: boolean;
+            /** Format: int64 */
+            price_cents: number | null;
+            /** Format: int64 */
+            price_entered_by: number | null;
+            price_hidden: boolean;
+            price_public: boolean;
+            /** Format: date */
+            purchase_date: string | null;
+            /** Format: int64 */
+            receipts_hidden: number;
+            shop: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            visibility: components["schemas"]["Visibility"];
+            /** Format: date */
+            warranty_until: string | null;
         };
-        /**
-         * ThingPatch
-         * @description A change: only the keys sent change (things.update reads model_dump(exclude_unset=True)). `fields`, when sent,
-         *     replaces the whole list.
-         */
         ThingPatch: {
-            /** Name */
-            name?: string;
-            /** Manufacturer */
-            manufacturer?: string | null;
-            /** Model */
-            model?: string | null;
-            /** Shop */
-            shop?: string | null;
-            /** Location */
+            cover_id?: string | null;
+            /** Format: date */
+            disposed_on?: string | null;
+            /** @default [] */
+            fields: components["schemas"]["FieldIn"][];
             location?: string | null;
-            /** Notes */
+            manufacturer?: string | null;
+            model?: string | null;
+            name?: string;
             notes?: string | null;
-            /** Owner Id */
+            /** Format: int64 */
             owner_id?: number | null;
+            /** Format: int64 */
+            price_cents?: number | null;
+            /** @default false */
+            price_public: boolean;
+            /** Format: date */
+            purchase_date?: string | null;
+            shop?: string | null;
             /** @default ALL */
             visibility: components["schemas"]["Visibility"];
-            /** Purchase Date */
-            purchase_date?: string | null;
-            /** Price Cents */
-            price_cents?: number | null;
-            /**
-             * Price Public
-             * @default false
-             */
-            price_public: boolean;
-            /** Warranty Until */
+            /** Format: date */
             warranty_until?: string | null;
-            /** Disposed On */
-            disposed_on?: string | null;
-            /** Cover Id */
-            cover_id?: string | null;
-            /**
-             * Fields
-             * @default []
-             */
-            fields: components["schemas"]["FieldIn"][];
         };
-        /**
-         * ThingSummary
-         * @description A line in a list: no price, so a list can't leak one.
-         */
         ThingSummary: {
-            /** Id */
+            cover_id: string | null;
+            /** Format: date */
+            disposed_on: string | null;
             id: string;
-            /** Name */
-            name: string;
-            /** Manufacturer */
             manufacturer: string | null;
-            /** Model */
             model: string | null;
-            /** Owner Id */
+            name: string;
+            /** Format: int64 */
             owner_id: number | null;
-            /** Owner Name */
             owner_name: string | null;
             visibility: components["schemas"]["Visibility"];
-            /** Warranty Until */
+            /** Format: date */
             warranty_until: string | null;
-            /** Disposed On */
-            disposed_on: string | null;
-            /** Cover Id */
-            cover_id: string | null;
         };
-        /**
-         * UserRole
-         * @enum {string}
-         */
+        /** @enum {string} */
         UserRole: "PARENT" | "CHILD";
-        /** ValidationError */
         ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
             ctx?: Record<string, never>;
+            input?: unknown;
+            loc: (string | number)[];
+            msg: string;
+            type: string;
         };
-        /**
-         * Visibility
-         * @description Who sees a thing (spec "Who sees what"); the rules are in visibility.py.
-         * @enum {string}
-         */
+        /** @enum {string} */
         Visibility: "ALL" | "PARENTS" | "ONLY_ME";
     };
     responses: never;
@@ -880,7 +651,133 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    public_config_api_config_get: {
+    get_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bin: {
         parameters: {
             query?: never;
             header?: never;
@@ -889,7 +786,225 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_thing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThingOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    budget_links_of: {
+        parameters: {
+            query?: {
+                transaction?: string | null;
+                asset?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLinksOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    things_from_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetThingsIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetThingsOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_transaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -898,9 +1013,18 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigOut"];
                 };
             };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    me_api_me_get: {
+    home: {
         parameters: {
             query?: never;
             header?: never;
@@ -909,7 +1033,36 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -918,29 +1071,18 @@ export interface operations {
                     "application/json": components["schemas"]["MeOut"];
                 };
             };
-        };
-    };
-    list_users_api_users_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonOut"][];
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    list_things_api_things_get: {
+    list_things: {
         parameters: {
             query?: {
                 q?: string;
@@ -956,7 +1098,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -965,8 +1107,8 @@ export interface operations {
                     "application/json": components["schemas"]["ThingSummary"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -976,7 +1118,7 @@ export interface operations {
             };
         };
     };
-    create_thing_api_things_post: {
+    create_thing: {
         parameters: {
             query?: never;
             header?: never;
@@ -989,7 +1131,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -998,8 +1140,8 @@ export interface operations {
                     "application/json": components["schemas"]["ThingOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1009,7 +1151,7 @@ export interface operations {
             };
         };
     };
-    get_thing_api_things__thing_id__get: {
+    get_thing: {
         parameters: {
             query?: never;
             header?: never;
@@ -1020,7 +1162,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1029,8 +1171,8 @@ export interface operations {
                     "application/json": components["schemas"]["ThingOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1040,7 +1182,7 @@ export interface operations {
             };
         };
     };
-    delete_thing_api_things__thing_id__delete: {
+    delete_thing: {
         parameters: {
             query?: never;
             header?: never;
@@ -1051,15 +1193,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1069,7 +1211,7 @@ export interface operations {
             };
         };
     };
-    update_thing_api_things__thing_id__patch: {
+    update_thing: {
         parameters: {
             query?: never;
             header?: never;
@@ -1084,7 +1226,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1093,8 +1235,8 @@ export interface operations {
                     "application/json": components["schemas"]["ThingOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1104,62 +1246,7 @@ export interface operations {
             };
         };
     };
-    dispose_thing_api_things__thing_id__dispose_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                thing_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DisposeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThingOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    home_api_home_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HomeOut"];
-                };
-            };
-        };
-    };
-    add_attachment_api_things__thing_id__attachments_post: {
+    add_attachment: {
         parameters: {
             query?: never;
             header?: never;
@@ -1174,7 +1261,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1183,8 +1270,8 @@ export interface operations {
                     "application/json": components["schemas"]["AttachmentOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1194,153 +1281,7 @@ export interface operations {
             };
         };
     };
-    get_file_api_attachments__attachment_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_attachment_api_attachments__attachment_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_attachment_api_attachments__attachment_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachmentPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttachmentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_thumbnail_api_attachments__attachment_id__thumbnail_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_bin_api_bin_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BinOut"];
-                };
-            };
-        };
-    };
-    restore_thing_api_bin_things__thing_id__restore_post: {
+    budget_link: {
         parameters: {
             query?: never;
             header?: never;
@@ -1351,196 +1292,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThingOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_attachment_api_bin_attachments__attachment_id__restore_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttachmentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    budget_links_of_api_budget_links_get: {
-        parameters: {
-            query?: {
-                transaction?: string | null;
-                asset?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetLinksOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_transaction_api_budget_transactions__transaction_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetPreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_asset_api_budget_assets__asset_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetPreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    things_from_budget_api_budget_things_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BudgetThingsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetThingsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    budget_link_api_things__thing_id__budget_link_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                thing_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1549,8 +1301,8 @@ export interface operations {
                     "application/json": components["schemas"]["BudgetLinkOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1560,7 +1312,42 @@ export interface operations {
             };
         };
     };
-    health_health_get: {
+    dispose_thing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposeIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThingOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users: {
         parameters: {
             query?: never;
             header?: never;
@@ -1569,13 +1356,51 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
