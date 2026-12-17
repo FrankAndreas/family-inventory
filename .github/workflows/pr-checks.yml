@@ -52,24 +52,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Browser tests: Playwright starts the family hub (the logins, from a family-hub checkout), the backend (fresh SQLite
+  # Browser tests: Playwright starts the family hub (the logins, from the hub's image), the backend (fresh SQLite
   # database) and the frontend itself (e2e/); the backend runs from its runtime image
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: FrankAndreas/family-hub
-          path: family-hub
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-          cache: 'pip'
-      - run: |
-          python -m venv "$RUNNER_TEMP/hub-venv"
-          "$RUNNER_TEMP/hub-venv/bin/pip" install -r family-hub/backend/requirements.txt
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
@@ -94,7 +83,8 @@ jobs:
           load: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
-      - run: cd e2e && HUB_PYTHON="$RUNNER_TEMP/hub-venv/bin/python" HUB_DIR="$GITHUB_WORKSPACE/family-hub" npm test
+      - run: docker pull "${HUB_IMAGE:-ghcr.io/frankandreas/family-hub/backend:latest}"
+      - run: cd e2e && npm test
         env:
           E2E_IMAGE: family-inventory-backend:e2e
       - if: failure()
