@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
 
 export const API = 'http://localhost:8101/api';
-// The family hub the inventory logs in through (a real one, from a family-hub checkout: playwright.config.ts)
+// The family hub the inventory logs in through (a real one, from the hub's image: playwright.config.ts)
 export const HUB = 'http://localhost:8131';
 export const FRONTEND = 'http://localhost:3101';
 export const ADMIN_PIN = '1111';
