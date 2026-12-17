@@ -2,10 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { HUB_OUTBOX } from './tests/helpers';
 
-// The tests start their own family hub (from a family-hub checkout: logins and people, Admin PIN 1111), backend
+// The tests start their own family hub (the hub's Docker image, HUB_IMAGE: logins and people, Admin PIN 1111), backend
 // (fresh SQLite database and files) and frontend on ports of their own, so a dev server on 8000/5173 and its data are
-// never touched. HUB_DIR: a family-hub checkout (default: next to this repo); HUB_PYTHON: the Python with the hub's
-// packages (default: python3). The backend's runtime image (E2E_IMAGE, built from backend/Dockerfile unless given) runs
+// never touched. HUB_IMAGE defaults to ghcr.io/frankandreas/family-hub/backend:latest
+// (`docker pull` it for a newer hub). The backend's runtime image (E2E_IMAGE, built from backend/Dockerfile unless given) runs
 // on the host network, as the host user, with the data folder mounted.
 export const BACKEND = 'http://localhost:8101';
 export const FRONTEND = 'http://localhost:3101';
@@ -14,10 +14,6 @@ export const HUB = 'http://localhost:8131';
 export const BUDGET = 'http://localhost:8141';
 const data = path.resolve(__dirname, '.tmp', 'data');
 const hubData = path.resolve(__dirname, '.tmp', 'hub');
-const hubDir = path.resolve(process.env.HUB_DIR ?? path.join(__dirname, '..', '..', 'family-hub'));
-// A path is made absolute (Python warns about relative ones with "..")
-const configured = process.env.HUB_PYTHON || 'python3';
-const hubPython = configured.includes('/') ? path.resolve(configured) : configured;
 const backendEnv: Record<string, string> = {
     DATABASE_URL: `sqlite:///${data}/e2e.db`,
     DATA_DIR: data,
@@ -45,6 +41,24 @@ const backend = {
     // A first build of the image takes minutes
     timeout: process.env.E2E_IMAGE ? 60_000 : 600_000,
 };
+const hubImage = process.env.HUB_IMAGE || 'ghcr.io/frankandreas/family-hub/backend:latest';
+const hubContainer = 'inventory-e2e-hub';
+const hubEnv: Record<string, string> = {
+    DATABASE_URL: `sqlite:///${hubData}/hub.db`,
+    DATA_DIR: hubData,
+    INITIAL_ADMIN_PIN: '1111',
+    DEFAULT_LANGUAGE: 'en',
+    // Plain http in the tests: a Secure cookie would never come back
+    COOKIE_INSECURE: '1',
+    // The hub's mails go to a file, never sent
+    RESEND_API_KEY: 'test',
+    MAIL_FROM: 'hub@example.org',
+    HUB_PUBLIC_URL: HUB,
+    MAIL_OUTBOX: HUB_OUTBOX,
+};
+const hubCommand = `docker rm -f ${hubContainer} >/dev/null 2>&1; rm -rf "${hubData}" && mkdir -p "${hubData}" && exec docker run --rm `
+    + `--name ${hubContainer} --network host --user "$(id -u):$(id -g)" -v "${hubData}:${hubData}" `
+    + Object.keys(hubEnv).map(name => `-e ${name} `).join('') + `${hubImage} serve --port 8131`;
 
 export default defineConfig({
     testDir: './tests',
@@ -65,24 +79,13 @@ export default defineConfig({
     ],
     webServer: [
         {
-            command: `rm -rf "${hubData}" && mkdir -p "${hubData}" && "${hubPython}" -m uvicorn app.main:app --port 8131`,
-            cwd: path.join(hubDir, 'backend'),
+            command: hubCommand,
+            cwd: __dirname,
             url: `${HUB}/health`,
-            env: {
-                DATABASE_URL: `sqlite:///${hubData}/hub.db`,
-                DATA_DIR: hubData,
-                INITIAL_ADMIN_PIN: '1111',
-                DEFAULT_LANGUAGE: 'en',
-                // Plain http in the tests: a Secure cookie would never come back
-                COOKIE_INSECURE: '1',
-                // The hub's mails go to a file, never sent
-                RESEND_API_KEY: 'test',
-                MAIL_FROM: 'hub@example.org',
-                HUB_PUBLIC_URL: HUB,
-                MAIL_OUTBOX: HUB_OUTBOX,
-            },
+            env: hubEnv,
+            gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
             reuseExistingServer: false,
-            timeout: 60_000,
+            timeout: 120_000,
         },
         {
             command: 'node fake-budget.mjs',

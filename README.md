@@ -48,10 +48,10 @@ aren't needed on the machine, only Docker: `scripts/go-dev.sh <command>` runs a 
 ```bash
 scripts/go-dev.sh go test -race ./...                # backend
 cd frontend && npm test && npm run lint && npm run build
-cd e2e && HUB_PYTHON=<hub venv>/bin/python npm test  # browser tests, see e2e/README.md
+cd e2e && npm test                                             # browser tests, see e2e/README.md
 ```
 
-The browser tests start a real family hub, so they need a `family-hub` checkout next to this repo.
+The browser tests start a real family hub from its Docker image (`HUB_IMAGE`, default `ghcr.io/frankandreas/family-hub/backend:latest`; `docker pull` it for a newer hub).
 
 Visible texts live in `frontend/src/locales/{de,en}.ts`; `npm run lint` fails on text written directly in components.
 
