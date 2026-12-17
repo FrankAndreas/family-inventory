@@ -23,11 +23,8 @@ jobs:
       matrix:
         include:
           # Registry paths must be lowercase; change these if the repository moves
-          # The second name is the one the Go backend had next to the Python one: kept until no compose file names it any more
           - component: backend
-            image: |
-              ghcr.io/frankandreas/family-inventory/backend
-              ghcr.io/frankandreas/family-inventory/backend-go
+            image: ghcr.io/frankandreas/family-inventory/backend
           - component: frontend
             image: ghcr.io/frankandreas/family-inventory/frontend
     steps:
