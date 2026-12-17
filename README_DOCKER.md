@@ -192,7 +192,7 @@ settings. An installation made with today's `docker-compose.yml` needs nothing f
    sudo docker ps --filter name=inventory-backend           # the image is now .../backend:latest
    ```
 
-For now both names get the same image. `backend-go` will stop being published.
+`backend-go` is no longer published: an installation that still names it gets no more updates until step 1 is done.
 
 **Going back** before the next update: first disable the scheduled task, until a fixed version is published; it would
 install the newest image again. This change leaves no new `:previous`. If there is a `backend:previous`, it is the Python
