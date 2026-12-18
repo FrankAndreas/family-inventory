@@ -168,10 +168,20 @@ log "Updating:${changed:- (forced)}"
 # container if there is none, or it is stopped or keeps restarting (a container
 # between two starts takes no commands)
 backend_sh() {
-    local runner=(run --rm --no-deps -T --entrypoint sh backend)
-    [ -n "$backend_cid" ] && [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ] \
-        && runner=(exec -T backend sh)
-    compose "${runner[@]}" -c "$@"
+    if [ -n "$backend_cid" ] && [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ]; then
+        # A backend that keeps crashing can look running and be restarting a moment later: then Docker refuses the
+        # command before it starts (nothing was written yet), and the one-off container below does it instead
+        local refusal status=0
+        refusal=$(mktemp)
+        compose exec -T backend sh -c "$@" 2>"$refusal" || status=$?
+        if [ "$status" -eq 0 ] || ! grep -qE 'Error response from daemon: .*(is restarting|is not running)|service "?backend"? is not running' "$refusal"; then
+            cat "$refusal" >&2
+            rm -f "$refusal"
+            return "$status"
+        fi
+        rm -f "$refusal"
+    fi
+    compose run --rm --no-deps -T --entrypoint sh backend -c "$@"
 }
 
 # Back up the database first: a new version may change it when it starts.
