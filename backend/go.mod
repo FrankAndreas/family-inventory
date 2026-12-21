@@ -8,7 +8,7 @@ require golang.org/x/text v0.45.0
 
 require github.com/mattn/go-sqlite3 v1.14.55
 
-require github.com/frankandreas/family-hub/go v0.1.0
+require github.com/frankandreas/family-hub/go v0.2.0
 
 require (
 	github.com/davidbyttow/govips/v2 v2.20.0 // indirect
