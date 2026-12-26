@@ -164,22 +164,15 @@ if [ -z "$changed" ] && [ "$FORCE" -eq 0 ]; then
 fi
 log "Updating:${changed:- (forced)}"
 
-# Runs "sh -c <arguments>" in the running backend, or in a one-off backend
-# container if there is none, or it is stopped or keeps restarting (a container
-# between two starts takes no commands)
+# Runs "sh -c <arguments>" in the running backend, if Docker calls it healthy. If
+# not (or there is none), in a one-off backend container. A backend that keeps
+# crashing can look running and end a moment later, in the middle of the command:
+# Docker reports that in many ways, or not at all, and half of the output is out
+# by then. It never gets healthy.
 backend_sh() {
-    if [ -n "$backend_cid" ] && [ "$(docker inspect -f '{{.State.Status}}' "$backend_cid")" = running ]; then
-        # A backend that keeps crashing can look running and be restarting a moment later: then Docker refuses the
-        # command before it starts (nothing was written yet), and the one-off container below does it instead
-        local refusal status=0
-        refusal=$(mktemp)
-        compose exec -T backend sh -c "$@" 2>"$refusal" || status=$?
-        if [ "$status" -eq 0 ] || ! grep -qE 'Error response from daemon: .*(is restarting|is not running)|service "?backend"? is not running' "$refusal"; then
-            cat "$refusal" >&2
-            rm -f "$refusal"
-            return "$status"
-        fi
-        rm -f "$refusal"
+    if [ -n "$backend_cid" ] && [ "$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$backend_cid")" = "running healthy" ]; then
+        compose exec -T backend sh -c "$@"
+        return
     fi
     compose run --rm --no-deps -T --entrypoint sh backend -c "$@"
 }
