@@ -143,6 +143,14 @@ cp .deploy.env.example .deploy.env   # once; then set NAS_HOST and NAS_DIR
 scripts/deploy-nas.sh
 ```
 
+It shows how the NAS's `nas-update.sh` and `compose.yaml` differ from this repository's files, replaces each only after
+you confirm, and runs the update. The old compose file stays beside the new one as `compose.yaml.before-<time>`.
+
+**Keep what is special about your installation in the NAS's `.env`** (ports, folders, keys): the script never copies or
+shows that file. A change made by hand in `compose.yaml` shows up in the differences as a line with `-` and is gone once
+you confirm; answer `N` to keep the file as it is. `--yes` asks nothing and leaves a `compose.yaml` that differs alone;
+`--force` restarts the app even without a new version, e.g. after editing `.env`.
+
 ### Rolling back an update
 
 If a new version misbehaves, go back to the previous one. First **disable the scheduled task**, otherwise the next
