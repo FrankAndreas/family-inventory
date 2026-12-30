@@ -26,6 +26,7 @@ APP_SERVICES="backend frontend"
 BACKUP_KEEP=5        # always keep at least the newest 5 backups
 BACKUP_MIN_DAYS=7    # and every backup younger than 7 days
 HEALTH_TIMEOUT=300
+BACKUP_PAUSE=${BACKUP_PAUSE:-10}    # seconds before a backup that failed is tried again
 
 FORCE=0
 APP_DIR=""
@@ -205,11 +206,36 @@ os.unlink(tmp.name)
 # makes a valid copy of an empty file, too. An inventory database has the table
 # alembic_version. Says on stderr what is wrong
 backup_is_good() {
+    local head page pages
     gzip -t "$1" || { echo "The backup is not a whole gzip file" >&2; return 1; }
     [ "$(gzip -dc "$1" | head -c 15)" = "SQLite format 3" ] \
         || { echo "The backup is not a SQLite database" >&2; return 1; }
+    # A copy that was cut off without an error is shorter than it says itself: SQLite keeps the page size in the
+    # bytes 16 and 17 (1 means 65536) and the number of pages in 28 to 31
+    # shellcheck disable=SC2207  # numbers, split on purpose
+    head=($(gzip -dc "$1" | head -c 32 | od -An -v -tu1))
+    page=$(( head[16] * 256 + head[17] ))
+    [ "$page" -ne 1 ] || page=65536
+    pages=$(( ((head[28] * 256 + head[29]) * 256 + head[30]) * 256 + head[31] ))
+    [ "$(gzip -dc "$1" | wc -c)" -eq $(( page * pages )) ] \
+        || { echo "The backup is incomplete: not the $pages pages of $page bytes it should have" >&2; return 1; }
     [ "$(gzip -dc "$1" | grep -ac alembic_version)" -gt 0 ] \
         || { echo "The backup has no inventory tables: the database is empty" >&2; return 1; }
+}
+
+# Makes a checked backup in the file $1, which is either the whole backup or left as it was. Tried up to three times: on a
+# busy machine Docker may lose the end of what a container writes
+make_backup() {
+    local try
+    for try in 1 2 3; do
+        # Removed first: the rest of a run that was killed may still be writing to it
+        rm -f "$PARTIAL"
+        { backup_sqlite | gzip > "$PARTIAL" && backup_is_good "$PARTIAL" && mv "$PARTIAL" "$1"; } 2>>"$LOG_FILE" \
+            && return 0
+        [ "$try" -lt 3 ] || return 1
+        log "Copying the database failed (reason in $LOG_FILE), trying again"
+        sleep "$BACKUP_PAUSE"
+    done
 }
 
 backend_cid=$(container_of backend) || fail "cannot look up the backend container, not updating"
@@ -233,11 +259,7 @@ if [ "$has_database" = no ]; then
     log "No database to back up yet (first installation)"
 else
     backup="$BACKUP_DIR/inventory-$(date '+%Y%m%d-%H%M%S').sqlite.gz"
-    # Removed first: the rest of a run that was killed may still be writing to it
-    rm -f "$PARTIAL"
-    if ! { backup_sqlite | gzip > "$PARTIAL" && backup_is_good "$PARTIAL" && mv "$PARTIAL" "$backup"; } 2>>"$LOG_FILE"; then
-        fail "database backup failed, not updating (reason in $LOG_FILE)"
-    fi
+    make_backup "$backup" || fail "database backup failed, not updating (reason in $LOG_FILE)"
     log "Database backup: $backup"
     # Delete a backup only if it is beyond the newest $BACKUP_KEEP and older than $BACKUP_MIN_DAYS days
     ls -1t "$BACKUP_DIR"/inventory-*.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | while read -r old; do

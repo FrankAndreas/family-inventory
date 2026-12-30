@@ -103,3 +103,6 @@ jobs:
       # The script that brings it to the NAS, with a folder in the NAS's place
       - run: shellcheck --severity=warning scripts/deploy-nas.sh scripts/test-deploy-nas.sh
       - run: scripts/test-deploy-nas.sh
+      # The backup before an update: a copy that is cut off is noticed and made again
+      - run: shellcheck --severity=warning scripts/nas-update.sh scripts/test-nas-update.sh
+      - run: scripts/test-nas-update.sh
